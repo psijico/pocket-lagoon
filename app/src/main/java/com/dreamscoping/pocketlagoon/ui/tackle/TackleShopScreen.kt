@@ -1,5 +1,8 @@
 package com.dreamscoping.pocketlagoon.ui.tackle
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +67,6 @@ import com.dreamscoping.pocketlagoon.data.LureItem
 import com.dreamscoping.pocketlagoon.data.RodItem
 import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
-import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.data.WidgetTheme
 import com.dreamscoping.pocketlagoon.ui.theme.CoralBobber
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
@@ -81,7 +83,7 @@ private enum class StoreCategory(
         label = "Baits",
         icon = Icons.Rounded.ShoppingBag,
         accent = Color(0xFF47E6B6),
-        summary = "Consumable natural baits • Attracts fish ≤ Tier • 25% faster bites"
+        summary = "Consumable natural baits • Attracts fish ≤ Tier • Faster bites (by bait)"
     ),
     LURES(
         label = "Lures",
@@ -113,8 +115,7 @@ private fun storeDepthColor(zone: DepthZone): Color = when (zone) {
 fun TackleShopScreen(
     prefs: GamePrefs,
     isTrapFull: Boolean,
-    trapRemainingFormatted: String,
-    onSelectSpot: (WaterBody) -> Unit,
+    statusMessage: String? = null,
     onUnlockOrEquipWidgetTheme: (WidgetTheme) -> Unit,
     onBuyOrEquipRod: (RodItem) -> Unit,
     onEquipTackle: (LureItem) -> Unit,
@@ -124,11 +125,6 @@ fun TackleShopScreen(
     onCollectTrap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    @Suppress("UNUSED_VARIABLE")
-    val unusedSpotCallback = onSelectSpot
-    @Suppress("UNUSED_VARIABLE")
-    val unusedTrapRemaining = trapRemainingFormatted
-
     var selectedCategory by remember { mutableStateOf(StoreCategory.BAITS) }
     var selectedDepthFilter by remember { mutableStateOf<DepthZone?>(null) }
 
@@ -313,6 +309,32 @@ fun TackleShopScreen(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Transient Store status feedback (purchases, equips, errors, trap collection)
+            item {
+                AnimatedVisibility(
+                    visible = statusMessage != null,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF1F697D),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0x8878F7E6), RoundedCornerShape(14.dp))
+                    ) {
+                        Text(
+                            text = statusMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
             // Contextual emergency free-worms banner (only if out of tackle)
             if (prefs.canDigForFreeWorms()) {
                 item {

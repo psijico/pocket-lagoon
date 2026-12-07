@@ -2,6 +2,7 @@ package com.dreamscoping.pocketlagoon.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -46,6 +48,8 @@ import com.dreamscoping.pocketlagoon.data.Rarity
 import com.dreamscoping.pocketlagoon.data.SpeciesCatalog
 import com.dreamscoping.pocketlagoon.data.WidgetTheme
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class TrophyWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TrophyWidget()
@@ -56,13 +60,21 @@ class TrophyWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        SpeciesCatalog.ensureLoaded(context)
-        val db = AppDatabase.getInstance(context)
-        val prefsRepo = GamePrefsRepository(context)
-        val pinnedCatch = db.catchDao().getPinnedCatch()
-        val prefs = prefsRepo.getCurrentPrefs()
-        val isTrapFull = prefs.isTrapFull(System.currentTimeMillis())
+        val snapshot = withContext(Dispatchers.IO) {
+            SpeciesCatalog.ensureLoaded(context)
+            val db = AppDatabase.getInstance(context)
+            val prefsRepo = GamePrefsRepository(context)
+            val pinnedCatch = db.catchDao().getPinnedCatch()
+            val prefs = prefsRepo.getCurrentPrefs()
+            val isTrapFull = prefs.isTrapFull(System.currentTimeMillis())
+            WidgetDataSnapshot(
+                pinnedCatch = pinnedCatch,
+                theme = prefs.widgetTheme,
+                isTrapFull = isTrapFull
+            )
+        }
 
+        val pinnedCatch = snapshot.pinnedCatch
         val species = pinnedCatch?.let { SpeciesCatalog.byId(it.speciesId) }
         val variant = if (pinnedCatch != null && species != null) {
             species.variantById(pinnedCatch.variantId)
@@ -70,15 +82,19 @@ class TrophyWidget : GlanceAppWidget() {
             null
         }
 
-        // Render a single memory-safe 640px RGB_565 composite (theme frame + morph fish + glass sheen)
-        val compressedTankBitmap = FishSpriteRenderer.renderForGlanceWidget(
-            context = context,
-            species = species,
-            variant = variant,
-            theme = prefs.widgetTheme,
-            widthPx = FishSpriteRenderer.GLANCE_MAX_WIDTH,
-            heightPx = FishSpriteRenderer.GLANCE_MAX_HEIGHT
-        )
+        // Render only the morph-tinted fish sprite as aspect-true ARGB_8888 (~195 KB),
+        // keeping the frame as a scalable rounded XML drawable (zero fitXY stretch or API 26-30 black corners).
+        val fishBitmap: Bitmap? = if (species != null && variant != null) {
+            withContext(Dispatchers.Default) {
+                FishSpriteRenderer.renderFishForWidget(
+                    context = context,
+                    species = species,
+                    variant = variant
+                )
+            }
+        } else {
+            null
+        }
 
         val resolvedLatinName = pinnedCatch?.let {
             SpeciesCatalog.resolveLatinName(it.speciesId, it.latinName)
@@ -90,57 +106,73 @@ class TrophyWidget : GlanceAppWidget() {
         provideContent {
             TrophyWidgetContent(
                 pinnedCatch = pinnedCatch,
-                tankCompositeBitmap = compressedTankBitmap,
+                fishBitmap = fishBitmap,
                 latinName = resolvedLatinName,
                 variantLabel = resolvedVariantLabel,
-                theme = prefs.widgetTheme,
-                isTrapFull = isTrapFull
+                theme = snapshot.theme,
+                isTrapFull = snapshot.isTrapFull
             )
         }
     }
 }
 
+private data class WidgetDataSnapshot(
+    val pinnedCatch: FishCatchEntity?,
+    val theme: WidgetTheme,
+    val isTrapFull: Boolean
+)
+
 private data class WidgetThemeStyle(
     val label: String,
+    @DrawableRes val frameDrawableRes: Int,
     val primaryText: Color,
     val secondaryText: Color,
-    val chipBg: Color
+    val chipBg: Color,
+    val stageBg: Color
 )
 
 private fun styleFor(theme: WidgetTheme): WidgetThemeStyle = when (theme) {
     WidgetTheme.LIVE_TANK -> WidgetThemeStyle(
         label = "LIVE TANK",
+        frameDrawableRes = R.drawable.widget_frame_bg_live_tank,
         primaryText = Color(0xFFF0FBFF),
         secondaryText = Color(0xFFB3E6F2),
-        chipBg = Color(0xCC14647B)
+        chipBg = Color(0xCC14647B),
+        stageBg = Color(0x38072330)
     )
 
     WidgetTheme.WOOD_PLAQUE -> WidgetThemeStyle(
         label = "WOOD PLAQUE",
+        frameDrawableRes = R.drawable.widget_frame_bg_wood_plaque,
         primaryText = Color(0xFFFFF4DE),
         secondaryText = Color(0xFFE6C896),
-        chipBg = Color(0xCC472512)
+        chipBg = Color(0xCC472512),
+        stageBg = Color(0x38281308)
     )
 
     WidgetTheme.REEF_TANK -> WidgetThemeStyle(
         label = "REEF TANK",
+        frameDrawableRes = R.drawable.widget_frame_bg_reef_tank,
         primaryText = Color(0xFFF2FFF9),
         secondaryText = Color(0xFFFFD4C4),
-        chipBg = Color(0xCC0E5A68)
+        chipBg = Color(0xCC0E5A68),
+        stageBg = Color(0x38072B36)
     )
 
     WidgetTheme.NIGHT_GLOW -> WidgetThemeStyle(
         label = "NIGHT GLOW",
+        frameDrawableRes = R.drawable.widget_frame_bg_night_glow,
         primaryText = Color(0xFFEBFBFF),
         secondaryText = Color(0xFF7AF7E4),
-        chipBg = Color(0xCC20255E)
+        chipBg = Color(0xCC20255E),
+        stageBg = Color(0x4505071A)
     )
 }
 
 @Composable
 private fun TrophyWidgetContent(
     pinnedCatch: FishCatchEntity?,
-    tankCompositeBitmap: Bitmap,
+    fishBitmap: Bitmap?,
     latinName: String,
     variantLabel: String,
     theme: WidgetTheme,
@@ -148,18 +180,35 @@ private fun TrophyWidgetContent(
 ) {
     val style = styleFor(theme)
     val widgetSize = LocalSize.current
-    val isCompactWidth = widgetSize.width < 245.dp
+    val isCompactWidth = widgetSize.width < 235.dp
+    val isWideWidth = widgetSize.width >= 310.dp
+    val fishStageWidth = when {
+        isCompactWidth -> 88.dp
+        isWideWidth -> 136.dp
+        else -> 112.dp
+    }
 
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
+            .background(ImageProvider(style.frameDrawableRes))
             .cornerRadius(20.dp)
-            .background(ImageProvider(tankCompositeBitmap))
             .clickable(actionStartActivity<MainActivity>())
-            .padding(10.dp)
     ) {
+        // Subtle aquarium glass sheen overlay for non-plaque tank themes
+        if (theme != WidgetTheme.WOOD_PLAQUE) {
+            Image(
+                provider = ImageProvider(R.drawable.widget_tank_glass_overlay),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = GlanceModifier.fillMaxSize()
+            )
+        }
+
         Column(
-            modifier = GlanceModifier.fillMaxSize(),
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .padding(10.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
             // Top bar: Theme badge + TRAP FULL! indicator
@@ -204,15 +253,43 @@ private fun TrophyWidgetContent(
                 }
             }
 
-            Spacer(modifier = GlanceModifier.height(5.dp))
+            Spacer(modifier = GlanceModifier.height(6.dp))
 
             if (pinnedCatch != null) {
-                // Left 42% showcases the morph-tinted fish baked cleanly under the glass reflection layer
                 Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
                     verticalAlignment = Alignment.Vertical.CenterVertically
                 ) {
-                    Spacer(modifier = GlanceModifier.width(if (isCompactWidth) 88.dp else 116.dp))
+                    // Dedicated aspect-preserving fish showcase stage (no fitXY distortion or text overlap)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = GlanceModifier
+                            .width(fishStageWidth)
+                            .fillMaxHeight()
+                            .background(style.stageBg)
+                            .cornerRadius(12.dp)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        if (fishBitmap != null) {
+                            Image(
+                                provider = ImageProvider(fishBitmap),
+                                contentDescription = "${pinnedCatch.commonName} (${variantLabel.ifBlank { "default morph" }})",
+                                contentScale = ContentScale.Fit,
+                                modifier = GlanceModifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                provider = ImageProvider(R.drawable.fish_silhouette_empty),
+                                contentDescription = pinnedCatch.commonName,
+                                contentScale = ContentScale.Fit,
+                                modifier = GlanceModifier.fillMaxSize()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = GlanceModifier.width(10.dp))
 
                     Column(
                         modifier = GlanceModifier.defaultWeight(),
@@ -239,7 +316,7 @@ private fun TrophyWidgetContent(
                             maxLines = 1,
                             style = TextStyle(
                                 color = ColorProvider(style.primaryText),
-                                fontSize = 13.sp,
+                                fontSize = if (isCompactWidth) 12.sp else 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         )
@@ -284,14 +361,16 @@ private fun TrophyWidgetContent(
                 }
             } else {
                 Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
                     verticalAlignment = Alignment.Vertical.CenterVertically
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.fish_silhouette_empty),
                         contentDescription = "Tank empty",
                         contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.size(width = 88.dp, height = 56.dp)
+                        modifier = GlanceModifier.size(width = 84.dp, height = 54.dp)
                     )
 
                     Spacer(modifier = GlanceModifier.width(10.dp))

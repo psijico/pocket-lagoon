@@ -28,10 +28,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,10 +43,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,8 +64,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
@@ -79,6 +86,7 @@ import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.game.LockerClaimMode
 import com.dreamscoping.pocketlagoon.game.PendingPinnedLockerClaim
+import com.dreamscoping.pocketlagoon.game.SpriteSizeBucket
 import com.dreamscoping.pocketlagoon.ui.render.FishMorphArtwork
 import com.dreamscoping.pocketlagoon.ui.theme.CoralBobber
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
@@ -115,7 +123,14 @@ fun TrophyLogScreen(
     modifier: Modifier = Modifier
 ) {
     var activeFilter by rememberSaveable { mutableStateOf(TrophyFilter.ALL) }
+    var dexSearchQuery by rememberSaveable { mutableStateOf("") }
+    var dexBiomeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
+    var dexOnlyUndiscovered by rememberSaveable { mutableStateOf(false) }
     var detailSelection by remember { mutableStateOf<DetailSheetSelection?>(null) }
+
+    val dexBiomeFilter = remember(dexBiomeFilterName) {
+        dexBiomeFilterName?.let { name -> WaterBody.entries.firstOrNull { it.name == name } }
+    }
 
     val catchesBySpecies = remember(catches) { catches.groupBy { it.speciesId } }
     val bestBySpecies = remember(catchesBySpecies) {
@@ -146,11 +161,22 @@ fun TrophyLogScreen(
             TrophyFilter.SPECIES_DEX -> emptyList()
         }
     }
-    val orderedSpeciesDex = remember(bestBySpecies) {
-        SpeciesCatalog.all.sortedWith(
-            compareByDescending<SpeciesDef> { it.id in bestBySpecies }
-                .thenBy { it.commonName }
-        )
+    val orderedSpeciesDex = remember(bestBySpecies, dexSearchQuery, dexBiomeFilter, dexOnlyUndiscovered) {
+        val query = dexSearchQuery.trim()
+        SpeciesCatalog.all
+            .asSequence()
+            .filter { sp -> dexBiomeFilter == null || dexBiomeFilter in sp.nativeBiomes }
+            .filter { sp -> !dexOnlyUndiscovered || sp.id !in bestBySpecies }
+            .filter { sp ->
+                query.isEmpty() ||
+                    sp.commonName.contains(query, ignoreCase = true) ||
+                    sp.latinName.contains(query, ignoreCase = true)
+            }
+            .sortedWith(
+                compareByDescending<SpeciesDef> { it.id in bestBySpecies }
+                    .thenBy { it.commonName }
+            )
+            .toList()
     }
 
     val discoveredCount = bestBySpecies.size
@@ -319,20 +345,141 @@ fun TrophyLogScreen(
             }
 
             if (activeFilter == TrophyFilter.SPECIES_DEX) {
-                items(orderedSpeciesDex, key = { it.id }) { species ->
-                    val pb = bestBySpecies[species.id]
-                    val discoveredMorphIds = discoveredMorphsBySpecies[species.id].orEmpty()
-                    SpeciesDexCard(
-                        species = species,
-                        personalBest = pb,
-                        discoveredMorphCount = discoveredMorphIds.size,
-                        onOpenDetails = {
-                            detailSelection = DetailSheetSelection(species = species, catchEntity = pb)
-                        },
-                        onDisplayPbInTank = {
-                            if (pb != null) onDisplayOnWidget(pb.id, pb.commonName)
+                item(key = "dex_controls") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = dexSearchQuery,
+                            onValueChange = { dexSearchQuery = it },
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    text = "Search ${SpeciesCatalog.all.size} species or Latin name...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF8AA8B5)
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search species",
+                                    tint = MintRipple,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = {
+                                if (dexSearchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { dexSearchQuery = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search",
+                                            tint = Color(0xFFBBD7E0),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = MintRipple,
+                                unfocusedBorderColor = Color(0x44FFFFFF),
+                                focusedContainerColor = Color(0xFF102A36),
+                                unfocusedContainerColor = Color(0xFF102A36)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            item {
+                                FilterChip(
+                                    selected = dexOnlyUndiscovered,
+                                    onClick = { dexOnlyUndiscovered = !dexOnlyUndiscovered },
+                                    label = {
+                                        Text(
+                                            text = "Undiscovered",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MintRipple,
+                                        selectedLabelColor = Color(0xFF0A241E)
+                                    )
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = dexBiomeFilter == null,
+                                    onClick = { dexBiomeFilterName = null },
+                                    label = {
+                                        Text(
+                                            text = "All Spots",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SunsetGold,
+                                        selectedLabelColor = Color(0xFF1E170B)
+                                    )
+                                )
+                            }
+                            items(WaterBody.entries, key = { it.name }) { spot ->
+                                FilterChip(
+                                    selected = dexBiomeFilter == spot,
+                                    onClick = {
+                                        dexBiomeFilterName = if (dexBiomeFilter == spot) null else spot.name
+                                    },
+                                    label = {
+                                        Text(
+                                            text = spot.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SunsetGold,
+                                        selectedLabelColor = Color(0xFF1E170B)
+                                    )
+                                )
+                            }
                         }
-                    )
+                    }
+                }
+
+                if (orderedSpeciesDex.isEmpty()) {
+                    item(key = "dex_empty") {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "No species match the current filter.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(20.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(orderedSpeciesDex, key = { it.id }) { species ->
+                        val pb = bestBySpecies[species.id]
+                        val discoveredMorphIds = discoveredMorphsBySpecies[species.id].orEmpty()
+                        SpeciesDexCard(
+                            species = species,
+                            personalBest = pb,
+                            discoveredMorphCount = discoveredMorphIds.size,
+                            onOpenDetails = {
+                                detailSelection = DetailSheetSelection(species = species, catchEntity = pb)
+                            },
+                            onDisplayPbInTank = {
+                                if (pb != null) onDisplayOnWidget(pb.id, pb.commonName)
+                            }
+                        )
+                    }
                 }
             } else if (displayedCatches.isEmpty()) {
                 item {
@@ -509,6 +656,7 @@ private fun SpeciesDexCard(
                             species = species,
                             variant = species.variantById(personalBest.variantId),
                             contentDescription = species.commonName,
+                            sizeBucket = SpriteSizeBucket.THUMBNAIL,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -702,6 +850,7 @@ private fun CatchLogCard(
                         species = speciesDef,
                         variant = resolvedVariant,
                         contentDescription = catchEntity.commonName,
+                        sizeBucket = SpriteSizeBucket.THUMBNAIL,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -942,6 +1091,7 @@ private fun FishDetailSheetContent(
                 species = species,
                 variant = activeVariant,
                 contentDescription = species.commonName,
+                sizeBucket = SpriteSizeBucket.HERO,
                 modifier = Modifier
                     .fillMaxWidth(0.76f)
                     .height(110.dp)
@@ -1106,10 +1256,14 @@ private fun FishDetailSheetContent(
                     FishMorphArtwork(
                         species = species,
                         variant = variant,
-                        contentDescription = variant.label,
-                        modifier = Modifier
-                            .size(width = 74.dp, height = 46.dp)
-                            .alpha(if (isDiscovered) 1f else 0.45f)
+                        contentDescription = if (isDiscovered) variant.label else "Undiscovered morph silhouette",
+                        sizeBucket = SpriteSizeBucket.THUMBNAIL,
+                        colorFilter = if (isDiscovered) {
+                            null
+                        } else {
+                            ColorFilter.tint(Color(0xFF1F4554), BlendMode.SrcIn)
+                        },
+                        modifier = Modifier.size(width = 74.dp, height = 46.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {

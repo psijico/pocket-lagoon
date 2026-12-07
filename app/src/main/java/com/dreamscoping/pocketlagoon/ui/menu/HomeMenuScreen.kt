@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +61,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dreamscoping.pocketlagoon.R
 import com.dreamscoping.pocketlagoon.data.DepthZone
+import com.dreamscoping.pocketlagoon.data.GamePrefs
 import com.dreamscoping.pocketlagoon.data.LureItem
 import com.dreamscoping.pocketlagoon.data.RodItem
 import com.dreamscoping.pocketlagoon.data.SpeciesCatalog
@@ -81,6 +85,8 @@ import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
 import com.dreamscoping.pocketlagoon.game.FishingUiState
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class MenuTackleTab(val label: String) {
     BAITS("Baits"),
@@ -273,7 +279,7 @@ fun HomeMenuScreen(
                             trackColor = Color(0x5509222E)
                         )
                         Text(
-                            text = "${prefs.xpIntoCurrentRank}/250",
+                            text = "${prefs.xpIntoCurrentRank}/${GamePrefs.XP_PER_RANK}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFE0FAFF),
                             fontWeight = FontWeight.SemiBold
@@ -414,10 +420,11 @@ fun HomeMenuScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
+                                        .heightIn(min = 36.dp)
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(if (active) activeBg else Color.Transparent)
                                         .clickable { selectedTackleTab = tab }
-                                        .padding(horizontal = 14.dp, vertical = 5.dp)
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = tab.label,
@@ -441,6 +448,7 @@ fun HomeMenuScreen(
                                 shape = CircleShape,
                                 color = if (equipped) Color(0xFFFFCA5C) else Color(0x550C2B3A),
                                 modifier = Modifier
+                                    .heightIn(min = 36.dp)
                                     .clip(CircleShape)
                                     .border(
                                         width = 1.dp,
@@ -449,13 +457,15 @@ fun HomeMenuScreen(
                                     )
                                     .clickable { onBuyOrEquipRod(rod) }
                             ) {
-                                Text(
-                                    text = "Rod: ${rod.name}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (equipped) Color(0xFF1E170B) else Color(0xFFE0F6FC),
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Rod: ${rod.name}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (equipped) Color(0xFF1E170B) else Color(0xFFE0F6FC),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -520,7 +530,7 @@ fun HomeMenuScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Choose a Fishing Spot",
                         style = MaterialTheme.typography.titleMedium,
@@ -534,6 +544,8 @@ fun HomeMenuScreen(
                     )
                 }
 
+                Spacer(modifier = Modifier.width(10.dp))
+
                 Surface(
                     shape = CircleShape,
                     color = Color(0xFFFFCA5C),
@@ -542,7 +554,7 @@ fun HomeMenuScreen(
                         .clickable(onClick = onStartFishing)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -556,7 +568,9 @@ fun HomeMenuScreen(
                             text = "PLAY",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF1F1606),
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -769,13 +783,15 @@ private fun BigLocationMenuCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val layers = remember(spot) { VisualAssetRegistry.biomeLayers(spot) }
     val accent = remember(spot) { biomeAccentFor(spot) }
-    val bgBitmap = remember(layers.backgroundRes) {
-        FishSpriteRenderer.decodeSampledBitmap(
-            context.resources, layers.backgroundRes, 420, 260, Bitmap.Config.RGB_565
-        )?.asImageBitmap()
+    val bgBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = layers.backgroundRes) {
+        value = withContext(Dispatchers.Default) {
+            FishSpriteRenderer.decodeSampledBitmap(
+                context.resources, layers.backgroundRes, 540, 320, Bitmap.Config.RGB_565
+            )?.asImageBitmap()
+        }
     }
 
     Card(
@@ -795,9 +811,10 @@ private fun BigLocationMenuCard(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Vibrant full-bleed biome scenery art
-            if (bgBitmap != null) {
+            val loadedBg = bgBitmap
+            if (loadedBg != null) {
                 Image(
-                    bitmap = bgBitmap,
+                    bitmap = loadedBg,
                     contentDescription = spot.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
