@@ -147,9 +147,9 @@ object SpeciesCatalog {
 
             val id = obj.getString("id")
             val preferredLureId = obj.getString("preferredLureId")
-            val depthZone = obj.optString("depthZone", "").takeIf { it.isNotBlank() }
-                ?.let { runCatching { DepthZone.valueOf(it) }.getOrNull() }
-                ?: inferDepthZone(id, bodyShape, preferredLureId)
+            val depthZone = runCatching {
+                DepthZone.valueOf(obj.optString("depthZone", ""))
+            }.getOrDefault(DepthZone.MID_COLUMN)
 
             result.add(
                 SpeciesDef(
@@ -210,37 +210,6 @@ object SpeciesCatalog {
             set.add(WaterBody.fromStoredName(arr.getString(i)))
         }
         return set
-    }
-
-    internal fun inferDepthZone(
-        speciesId: String,
-        bodyShape: FishBodyShape,
-        preferredLureId: String
-    ): DepthZone {
-        val surfaceIds = setOf(
-            "brook_silverside", "golden_shiner", "threadfin_shad", "striped_mullet",
-            "atlantic_needlefish", "houndfish", "ladyfish", "tarpon", "tripletail",
-            "dolphinfish", "atlantic_sailfish", "bullseye_snakehead", "bowfin",
-            "florida_gar", "spotted_gar", "longnose_gar", "alligator_gar",
-            "butterfly_peacock_bass", "largemouth_bass", "chain_pickerel", "redfin_pickerel"
-        )
-        val bottomIds = setOf(
-            "redear_sunfish", "warmouth", "mud_sunfish", "pirate_perch", "lake_chubsucker",
-            "spotted_sucker", "gulf_sturgeon", "striped_mojarra", "yellowfin_mojarra",
-            "atlantic_croaker", "spot_croaker", "sheepshead", "black_drum", "red_drum",
-            "nurse_shark", "inshore_lizardfish", "florida_pompano", "bonefish", "permit",
-            "sand_perch", "black_sea_bass", "gray_triggerfish", "hogfish", "red_snapper",
-            "gag_grouper", "red_grouper", "goliath_grouper"
-        )
-        return when {
-            speciesId in surfaceIds -> DepthZone.SURFACE
-            speciesId in bottomIds -> DepthZone.BOTTOM
-            bodyShape in setOf(FishBodyShape.CATFISH, FishBodyShape.FLATFISH, FishBodyShape.EEL, FishBodyShape.GROUPER_HOGFISH) -> DepthZone.BOTTOM
-            bodyShape in setOf(FishBodyShape.MAHI_PELAGIC, FishBodyShape.BILLFISH, FishBodyShape.BOWFIN) -> DepthZone.SURFACE
-            preferredLureId == "topwater_frog" || preferredLureId == "offshore_skirt" -> DepthZone.SURFACE
-            preferredLureId == "bucktail_jig" -> DepthZone.BOTTOM
-            else -> DepthZone.MID_COLUMN
-        }
     }
 
     internal fun parseHexColor(hex: String): Long {

@@ -52,6 +52,32 @@ object WeightedSpawnEngine {
         return weight.coerceAtLeast(0.01)
     }
 
+    /**
+     * Pool weight used by [rollCatch]. [tierCountInPool] is how many species of this
+     * rarity remain in the draw pool, so a biome with many commons does not drown out
+     * the rare tiers. Luck scales that share. [computeEffectiveWeight] keeps the older
+     * flat-luck formula for callers and tests that pass a single species.
+     */
+    fun computeNormalizedWeight(
+        species: SpeciesDef,
+        equippedLureId: String,
+        rodLuckLevel: Int,
+        tierCountInPool: Int
+    ): Double {
+        val safeLuck = rodLuckLevel.coerceAtLeast(0)
+        val share = species.baseSpawnWeight / tierCountInPool.coerceAtLeast(1).toDouble()
+        var weight = share
+        if (species.preferredLureId == equippedLureId) {
+            weight *= PREFERRED_LURE_MULTIPLIER
+        }
+        val luckMultiplier = when (species.rarity) {
+            Rarity.RARE -> 1.0 + 0.08 * safeLuck
+            Rarity.TROPHY -> 1.0 + 0.12 * safeLuck
+            Rarity.COMMON, Rarity.UNCOMMON -> 1.0
+        }
+        return (weight * luckMultiplier).coerceAtLeast(0.01)
+    }
+
     fun rollCatch(
         pool: List<SpeciesDef>,
         equippedLureId: String,
@@ -60,8 +86,17 @@ object WeightedSpawnEngine {
     ): SpeciesDef {
         require(pool.isNotEmpty()) { "Spawn pool must not be empty" }
 
-        val weightedPool = pool.map { species ->
-            species to computeEffectiveWeight(species, equippedLureId, rodLuckLevel)
+        val lure = TackleCatalog.lureById(equippedLureId)
+        val compatible = pool.filter { lure.isCompatibleWith(it.rarity) }
+        val drawPool = compatible.ifEmpty { pool }
+        val tierCounts = drawPool.groupingBy { it.rarity }.eachCount()
+        val weightedPool = drawPool.map { species ->
+            species to computeNormalizedWeight(
+                species = species,
+                equippedLureId = equippedLureId,
+                rodLuckLevel = rodLuckLevel,
+                tierCountInPool = tierCounts[species.rarity] ?: 1
+            )
         }
         val totalWeight = weightedPool.sumOf { it.second }
         var draw = random.nextDouble() * totalWeight
@@ -72,7 +107,7 @@ object WeightedSpawnEngine {
                 return species
             }
         }
-        return pool.last()
+        return drawPool.last()
     }
 
     fun computeVariantEffectiveWeight(

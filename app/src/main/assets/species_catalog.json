@@ -18,6 +18,7 @@
     "fightDifficulty": 0.34,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis macrochirus",
     "description": "A signature sunfish of quiet Florida canals, cypress pads, and clear spring runs, thriving around submerged wood and weedlines. It feeds actively on aquatic insects, snails, and small crustaceans throughout the day. Recognized by its deep compressed oval body, faint vertical bars, and a velvety jet-black opercular ear flap.",
     "colorVariants": [
@@ -89,6 +90,7 @@
     "fightDifficulty": 0.38,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Lepomis microlophus",
     "description": "Commonly called the shellcracker, this bottom-oriented sunfish inhabits sandy canal basins, marsh margins, and vegetated spring runs. Specialized pharyngeal teeth allow it to crush freshwater snails, clams, and mussels along the substrate. Distinguished from bluegill by its longer pectoral fins and a vivid scarlet-to-orange margin on its dark gill flap.",
     "colorVariants": [
@@ -159,6 +161,7 @@
     "fightDifficulty": 0.36,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Lepomis gulosus",
     "description": "A stout, wide-mouthed sunfish that favors sluggish, heavily vegetated backwaters, sunken logs, and tannic cypress sloughs. Unlike most panfish, it behaves like a miniature bass, ambushing crayfish, grass shrimp, and small minnows from heavy cover. Identified by its mottled olive-brown body, ruby-red eye, and three dark radiating streaks across the cheek.",
     "colorVariants": [
@@ -225,10 +228,11 @@
     "minLengthTenthsIn": 48,
     "maxLengthTenthsIn": 92,
     "baseCoinValue": 14,
-    "preferredLureId": "bobber_worm",
+    "preferredLureId": "live_minnows",
     "fightDifficulty": 0.32,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis punctatus",
     "description": "Known locally as the stumpknocker, this sunfish hugs mossy cypress knees, sunken roots, and slow-moving spring vegetation across the Southeast. It grazes on midge larvae, amphipods, and tiny aquatic snails tucked along woody structure. Its olive-tan flanks display neat horizontal rows of crisp dark spots on nearly every scale.",
     "colorVariants": [
@@ -284,6 +288,7 @@
     "fightDifficulty": 0.36,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis auritus",
     "description": "A colorful river-loving sunfish inhabiting flowing karst spring runs, sand-bottomed streams, and shaded swamp channels. It forages opportunistically on mayflies, dragonflies, snails, and small crayfish drifting in mild current. Easily identified by its unusually long, narrow black opercular flap and warm rust-orange breast.",
     "colorVariants": [
@@ -337,6 +342,7 @@
     "fightDifficulty": 0.34,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis megalotis",
     "description": "One of the brightest freshwater fishes of clear Southeast streams and rocky spring runs, preferring gravel pools and clean current edges. It feeds on terrestrial insects, aquatic larvae, and tiny crustaceans near the surface and mid-water. Marked by wavy turquoise-blue cheek lines, amber-orange flanks, and a broad dark ear flap bordered in pale white.",
     "colorVariants": [
@@ -390,6 +396,7 @@
     "fightDifficulty": 0.36,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis cyanellus",
     "description": "A hardy, aggressive sunfish thriving along rocky canal ledges, culverts, and sheltered pools of clear river runs. Its comparatively large mouth lets it strike minnows, insects, and crayfish with surprising ferocity. Recognized by its thicker, bass-like profile, dusky blue-green flanks, and pale yellow margins on the anal and caudal fins.",
     "colorVariants": [
@@ -443,6 +450,7 @@
     "fightDifficulty": 0.33,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Centrarchus macropterus",
     "description": "An understated panfish native to tea-stained blackwater swamps, flooded cypress bottoms, and acidic marsh sloughs. It moves in loose schools through submerged grasses hunting aquatic insects and micro-crustaceans. Identified by its deep rounded profile, rows of fine dark flank dots, and a vertical dark tear-bar directly beneath the eye.",
     "colorVariants": [
@@ -496,6 +504,7 @@
     "fightDifficulty": 0.3,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lepomis marginatus",
     "description": "A diminutive jewel of sluggish Florida marshes, cypress swamps, and grassy canal margins. It browses delicately among floating vegetation for midges, water fleas, and tiny insect larvae. Its compact olive-gold body shimmers with powder-blue scale flecks and an angled dark ear flap tipped in cream.",
     "colorVariants": [
@@ -549,6 +558,7 @@
     "fightDifficulty": 0.35,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Acantharchus pomotis",
     "description": "A secretive, largely nocturnal sunfish confined to dark, heavily vegetated peat swamps and shaded backwater channels. It emerges at dusk to stalk small crayfish, aquatic insects, and tiny fishes along muddy bottoms. Uniquely distinguished among sunfish by its smoothly rounded tail fin and muted dark lengthwise stripes.",
     "colorVariants": [
@@ -599,10 +609,11 @@
     "minLengthTenthsIn": 30,
     "maxLengthTenthsIn": 55,
     "baseCoinValue": 12,
-    "preferredLureId": "bobber_worm",
+    "preferredLureId": "live_finger_mullet",
     "fightDifficulty": 0.28,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "SURFACE",
     "latinName": "Labidesthes sicculus",
     "description": "A slender, translucent surface minnow schooling just beneath the film of clear Florida spring boils, lakes, and calm canals. It darts rapidly to snap up zooplankton, midges, and tiny surface insects, often leaping clear of the water when chased. Recognizable by its delicate pale olive back, mirrored silver lateral band, and pointed beak-like snout.",
     "colorVariants": [
@@ -657,6 +668,7 @@
     "fightDifficulty": 0.3,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "SURFACE",
     "latinName": "Notemigonus crysoleucas",
     "description": "A classic forage minnow schooling abundantly along vegetated canal edges, marsh ponds, and slow-moving backwaters. It filters plankton, filamentous algae, and tiny insects in open pockets near lily pads. Identified by its sharply decurved lateral line, deep compressed silver-to-brass body, and small upturned mouth.",
     "colorVariants": [
@@ -709,6 +721,7 @@
     "fightDifficulty": 0.34,
     "drawableName": "fish_bluegill",
     "bodyShape": "BASS",
+    "depthZone": "BOTTOM",
     "latinName": "Aphredoderus sayanus",
     "description": "A solitary nocturnal ambush fish hiding inside tangled swamp roots, leaf litter, and undercut blackwater banks by day. After sunset it cruises low over the bottom eating aquatic insect larvae, amphipods, and small shrimp. Its dusky violet-brown body bears a crisp dark vertical bar at the base of the tail.",
     "colorVariants": [
@@ -762,6 +775,7 @@
     "fightDifficulty": 0.42,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "BOTTOM",
     "latinName": "Erimyzon sucetta",
     "description": "A peaceful native sucker grazing quietly through dense lily stems, submerged grass beds, and clear sandy canals. It uses its downward-facing fleshy mouth to vacuum insect larvae, micro-crustaceans, and organic detritus from the bottom. Adults show bronze cross-hatched scales without a visible lateral line, while juveniles display a bold dark side stripe.",
     "colorVariants": [
@@ -815,6 +829,7 @@
     "fightDifficulty": 0.46,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "BOTTOM",
     "latinName": "Minytrema melanops",
     "description": "A streamlined river sucker inhabiting clear karst spring channels, deep pools, and sandy-gravel bends across the Southeast. It roots gently along the substrate for midge larvae, fingernail clams, and aquatic worms. Instantly recognized by its copper-olive flanks marked with neat, parallel rows of dark rectangular spots.",
     "colorVariants": [
@@ -869,6 +884,7 @@
     "fightDifficulty": 0.44,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Pomoxis nigromaculatus",
     "description": "A prized silver-and-charcoal panfish suspending around submerged cypress brush, dock pilings, and shady canal drops. Primarily active at dawn and dusk, it feeds on threadfin shad, grass shrimp, and aquatic insects. Distinguished from white crappie by its irregular calico speckling and seven to eight dorsal spines.",
     "colorVariants": [
@@ -942,6 +958,7 @@
     "fightDifficulty": 0.64,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "SURFACE",
     "latinName": "Micropterus salmoides",
     "description": "Florida's premier freshwater ambush predator, flourishing everywhere from urban canals and lily-choked swamps to clear spring runs and low-salinity tidal creeks. It lurks along weed edges and shade lines to inhale shad, bluegill, frogs, and crayfish with explosive strikes. Identified by its olive-green back, dark jagged lateral stripe, and upper jaw extending past the rear of the eye.",
     "colorVariants": [
@@ -1026,6 +1043,7 @@
     "fightDifficulty": 0.62,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "MID_COLUMN",
     "latinName": "Micropterus notius",
     "description": "A compact, hard-fighting black bass endemic to clear limestone-fed spring runs and rivers of northern Florida and southern Georgia. Preferring brisk current around woody shoals and rocky ledges, it specializes heavily in feeding on crayfish. Famous for the vivid turquoise-blue blush across the cheeks, breast, and belly of mature adults.",
     "colorVariants": [
@@ -1078,13 +1096,14 @@
     "fightDifficulty": 0.66,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "MID_COLUMN",
     "latinName": "Micropterus cataractae",
     "description": "A muscular riverine black bass restricted to flowing shoals, boulder eddies, and aerated riffles of major Southeast Gulf drainages. It holds behind current breaks to ambush darting minnows, hellgrammites, and river crayfish. Marked by crisp vertical tiger bars along olive-bronze flanks and a prominent dark spot at the tail base.",
     "colorVariants": [
       {
         "variantId": "shoal_tiger_olive",
         "label": "Shoal Tiger-Bar",
-        "bioNote": "Olive-bronze body crossed by 10\u201314 crisp dark vertical bars and dark tail spot.",
+        "bioNote": "Olive-bronze body crossed by 10–14 crisp dark vertical bars and dark tail spot.",
         "spawnWeight": 70.0,
         "preferredBiomes": [
           "DEEP_RIVER_SPRINGS"
@@ -1130,6 +1149,7 @@
     "fightDifficulty": 0.62,
     "drawableName": "fish_largemouth_bass",
     "bodyShape": "BASS",
+    "depthZone": "MID_COLUMN",
     "latinName": "Micropterus punctulatus",
     "description": "A sleek current-adapted black bass occupying deeper river channels, gravel points, and clear spring-fed runs. It often travels in small packs chasing shad, minnows, and crayfish along steep drop-offs. Distinguished from largemouth bass by its smaller mouth, neat lower-flank rows of dark spots, and a rough tooth patch on the tongue.",
     "colorVariants": [
@@ -1182,6 +1202,7 @@
     "fightDifficulty": 0.56,
     "drawableName": "fish_snook",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Morone chrysops",
     "description": "An energetic schooling temperate bass patrolling open river channels, spring boils, and tailraces across Southeast watersheds. During spring spawning runs it congregates densely to slash through schools of threadfin and gizzard shad. Identified by its deep compressed chrome body and crisp, unbroken dark horizontal pinstripes.",
     "colorVariants": [
@@ -1235,6 +1256,7 @@
     "fightDifficulty": 0.7,
     "drawableName": "fish_snook",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Morone mississippiensis",
     "description": "A brassy, schooling temperate bass inhabiting clear river runs, connected backwater lakes, and slow canal channels. It hunts actively near the surface at dawn and dusk for small shad, minnows, and aquatic insects. Recognized by its golden-yellow flanks etched with bold black stripes that offset sharply near the rear belly.",
     "colorVariants": [
@@ -1288,6 +1310,7 @@
     "fightDifficulty": 0.82,
     "drawableName": "fish_snook",
     "bodyShape": "SNOOK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Morone saxatilis",
     "description": "A powerful anadromous predator roaming both brackish tidal estuaries and cool, spring-fed coastal rivers. Traveling in roving packs, it ambushes mullet, shad, menhaden, and blue crabs along current seams and bridge pilings. Instantly recognizable by its streamlined chrome torso and seven to eight sharp charcoal stripes extending to the tail.",
     "colorVariants": [
@@ -1341,6 +1364,7 @@
     "fightDifficulty": 0.46,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ameiurus nebulosus",
     "description": "A resilient bottom-dwelling catfish common in slow canals, muddy marsh ponds, and dense cypress flats. Active mainly after dusk, it sweeps the substrate with sensitive dark chin barbels for worms, snails, insects, and small fish. Recognized by its square-cut tail fin and smoky olive-brown marbled skin.",
     "colorVariants": [
@@ -1395,6 +1419,7 @@
     "fightDifficulty": 0.45,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ameiurus natalis",
     "description": "A widespread freshwater bullhead favoring clearer vegetated canals, weedbeds, and shallow marsh bays. Using its keen sense of taste, it scavenges nightcrawlers, crayfish, aquatic insects, and small minnows along the bottom. Easily separated from brown bullhead by its pale cream-white chin barbels and warm olive-gold flanks.",
     "colorVariants": [
@@ -1449,6 +1474,7 @@
     "fightDifficulty": 0.46,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ameiurus brunneus",
     "description": "A slender, current-tolerant bullhead inhabiting sand-and-limestone river channels and flowing spring runs of the Southeast. It forages nocturnally over rocky runs for freshwater snails, aquatic insects, and small crustaceans. Identified by its mottled slate-olive flanks, slightly notched tail, and a distinct dark blotch at the base of the dorsal fin.",
     "colorVariants": [
@@ -1503,6 +1529,7 @@
     "fightDifficulty": 0.54,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ameiurus catus",
     "description": "A stout, moderately fork-tailed catfish equally comfortable in flowing freshwater spring rivers and low-salinity brackish estuaries. It feeds across channel bottoms on fish, crayfish, mussels, and aquatic insects day or night. Distinguished from channel catfish by its broader head, spotless blue-slate flanks, and clean white chin barbels.",
     "colorVariants": [
@@ -1557,6 +1584,7 @@
     "fightDifficulty": 0.7,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ictalurus punctatus",
     "description": "The most agile and widely distributed North American catfish, cruising deep canal bends, clear river holes, and brackish tidal reaches. An omnivorous bottom cruiser, it tracks down minnows, crayfish, clams, and organic forage by scent. Recognized by its deeply forked tail, sleek slate-silver profile, and scattered ink-black body spots.",
     "colorVariants": [
@@ -1626,6 +1654,7 @@
     "fightDifficulty": 0.84,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Pylodictis olivaris",
     "description": "A massive nocturnal ambush catfish lurking inside undercut riverbanks, logjams, and deep limestone caverns. Unlike scavenging catfish, adult flatheads prefer live prey, inhaling bream, shad, and crayfish after dark. Unmistakable for its wide flattened head, protruding lower jaw, squared tail, and mottled amber-brown camouflage.",
     "colorVariants": [
@@ -1678,6 +1707,7 @@
     "fightDifficulty": 0.85,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ictalurus furcatus",
     "description": "The largest North American catfish, patrolling deep main-channel river runs and swift reservoir currents. It hunts along current breaks and deep ledges for shad, freshwater mussels, crayfish, and skipjack. Distinguished from channel catfish by its straight-edged anal fin with 30 or more rays and spotless metallic steel-blue flanks.",
     "colorVariants": [
@@ -1731,6 +1761,7 @@
     "fightDifficulty": 0.44,
     "drawableName": "fish_peacock_bass",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Mayaheros urophthalmus",
     "description": "An established tropical cichlid thriving across South Florida's warm freshwater canals and brackish mangrove creeks. Territorial and bold, it feeds eagerly on grass shrimp, snails, insects, and small baitfish near rocks and roots. Identified by seven bold vertical bars, a ringed black tail eyespot, and bright brick-red throat coloration.",
     "colorVariants": [
@@ -1785,6 +1816,7 @@
     "fightDifficulty": 0.52,
     "drawableName": "fish_peacock_bass",
     "bodyShape": "SUNFISH",
+    "depthZone": "SURFACE",
     "latinName": "Astronotus ocellatus",
     "description": "A stout South American cichlid well established in South Florida's vegetated canals, Everglades sloughs, and warm borrow pits. It lurks beneath overhanging banks and culverts to ambush insects, crayfish, and small sunfish. Prized visually for its velvety charcoal-olive body accented with burnt-orange marbling and a ringed tail ocellus.",
     "colorVariants": [
@@ -1838,6 +1870,7 @@
     "fightDifficulty": 0.58,
     "drawableName": "fish_peacock_bass",
     "bodyShape": "BASS",
+    "depthZone": "MID_COLUMN",
     "latinName": "Parachromis managuensis",
     "description": "An aggressive, large-mouthed cichlid inhabiting South Florida canal culverts, riprap banks, and shady bridges. A true piscivore, it stalks smaller cichlids, shiners, and crayfish from rock crevices with lightning strikes. Marked by bronze-to-violet flanks heavily patterned in sharp leopard-like black rosettes.",
     "colorVariants": [
@@ -1890,6 +1923,7 @@
     "fightDifficulty": 0.76,
     "drawableName": "fish_peacock_bass",
     "bodyShape": "BASS",
+    "depthZone": "SURFACE",
     "latinName": "Cichla ocellaris",
     "description": "A celebrated warm-water sportfish introduced into South Florida's clear urban canals to manage exotic forage species. Strictly a diurnal sight-feeder, it rockets out from bridges and seawalls to crush threadfin shad and shiners. Instantly recognizable by its brilliant gold-green body, three bold black vertical bars, ruby eye, and gold-ringed tail eyespot.",
     "colorVariants": [
@@ -1942,13 +1976,14 @@
     "fightDifficulty": 0.78,
     "drawableName": "fish_bowfin",
     "bodyShape": "BOWFIN",
+    "depthZone": "SURFACE",
     "latinName": "Chitala ornata",
     "description": "An unmistakable nocturnal predator established in select South Florida lake-and-canal chains, resting under submerged logs by day. After dusk it glides smoothly forward and backward using its undulating anal fin to ambush small baitfish. Named for its arched silver-pewter torso lined with a row of crisp white-ringed black spots.",
     "colorVariants": [
       {
         "variantId": "knifefish_silver_ring",
         "label": "Silver Ring-Spot",
-        "bioNote": "Metallic pewter-silver flanks lined with 6\u201310 crisp white-ringed black spots.",
+        "bioNote": "Metallic pewter-silver flanks lined with 6–10 crisp white-ringed black spots.",
         "spawnWeight": 70.0,
         "preferredBiomes": [
           "FRESHWATER_CANAL"
@@ -1995,6 +2030,7 @@
     "fightDifficulty": 0.86,
     "drawableName": "fish_bowfin",
     "bodyShape": "BOWFIN",
+    "depthZone": "SURFACE",
     "latinName": "Channa marulius",
     "description": "An air-breathing topwater powerhouse inhabiting weed-choked canals, cypress ditches, and marsh sloughs of Southeast Florida. It cruises beneath surface mats to smash frogs, lizards, and small fishes with ferocious strikes. Identified by its long cylindrical bronze body, continuous dorsal fin, and vivid orange-ringed tail bullseye.",
     "colorVariants": [
@@ -2045,10 +2081,11 @@
     "minLengthTenthsIn": 110,
     "maxLengthTenthsIn": 210,
     "baseCoinValue": 26,
-    "preferredLureId": "bobber_worm",
+    "preferredLureId": "live_shrimp_bait",
     "fightDifficulty": 0.56,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Pterygoplichthys multiradiatus",
     "description": "A prehistoric-looking armored pleco common along muddy canal banks and slow cypress backwaters of peninsular Florida. Using its downturned sucker mouth, it grazes algae, biofilm, and detritus off rocks and sunken timber. Covered in overlapping bony brown plates and crowned by an impressive spotted sail-like dorsal fin.",
     "colorVariants": [
@@ -2102,6 +2139,7 @@
     "fightDifficulty": 0.5,
     "drawableName": "fish_chain_pickerel",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Esox americanus",
     "description": "A compact ambush pike native to tannic cypress swamps, sluggish blackwater creeks, and dense marsh pockets. It hangs motionless among submerged roots before darting out to snatch minnows, darters, and aquatic insects. Distinguished from chain pickerel by its shorter duckbill snout, wavy dark vertical bars, and bright reddish-orange lower fins.",
     "colorVariants": [
@@ -2156,6 +2194,7 @@
     "fightDifficulty": 0.66,
     "drawableName": "fish_chain_pickerel",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Esox niger",
     "description": "A sleek freshwater ambush hunter lurking beneath lily pads, submerged hydrilla, and shaded spring-fed weedbeds. Launching from a dead stop, it slices through schools of shiners, sunfish, and frogs with needle-sharp teeth. Easily recognized by its olive-gold chain-link flank pattern and bold vertical black tear-bar under the eye.",
     "colorVariants": [
@@ -2212,6 +2251,7 @@
     "fightDifficulty": 0.74,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Lepisosteus platyrhincus",
     "description": "An ancient air-breathing gar abundant throughout Florida swamps, sluggish canals, clear springs, and low-salinity estuaries. It drifts quietly just under the surface waiting to slash sideways at shad, sunfish, and grass shrimp. Armored in diamond ganoid scales and dotted with round dark spots across its broad snout, body, and rounded tail.",
     "colorVariants": [
@@ -2282,6 +2322,7 @@
     "fightDifficulty": 0.72,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Lepisosteus oculatus",
     "description": "A heavily spotted freshwater gar native to clear vegetated backwaters, river oxbows, and cypress sloughs of the Gulf Southeast. Like all gars, it can gulp atmospheric air in warm, oxygen-poor backwaters while stalking minnows and crayfish. Distinguished by bold dark round spots covering the top of its head, snout, and paired fins.",
     "colorVariants": [
@@ -2335,6 +2376,7 @@
     "fightDifficulty": 0.76,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Lepisosteus osseus",
     "description": "The most slender and agile of the Florida gars, cruising clear karst spring channels, open rivers, and brackish river mouths. Its remarkably long, narrow beak lined with fine needle teeth snaps sideways to capture shad and mullet. Olive-green above and clean silver below, with prominent dark spots concentrated on the rear fins.",
     "colorVariants": [
@@ -2389,6 +2431,7 @@
     "fightDifficulty": 0.94,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Atractosteus spatula",
     "description": "The largest of all gars, a colossal armored living fossil patrolling deep Panhandle river bends, coastal swamps, and brackish backwaters. An apex ambush predator, it feeds on mullet, shad, crabs, and rough fish in slow heavy water. Identified by its broad alligator-like dual-toothed snout and massive olive-bronze diamond scales.",
     "colorVariants": [
@@ -2460,6 +2503,7 @@
     "fightDifficulty": 0.8,
     "drawableName": "fish_bowfin",
     "bodyShape": "BOWFIN",
+    "depthZone": "SURFACE",
     "latinName": "Amia calva",
     "description": "A living prehistoric survivor inhabiting cypress swamps, vegetated canals, and slow spring-fed backwaters across Florida. Equipped with a vascular swim bladder to breathe air, it hunts crayfish, frogs, and panfish through thick cover. Unmistakable for its long undulating dorsal fin, rounded paddle tail, and the bright ringed tail ocellus of breeding males.",
     "colorVariants": [
@@ -2528,10 +2572,11 @@
     "minLengthTenthsIn": 170,
     "maxLengthTenthsIn": 380,
     "baseCoinValue": 38,
-    "preferredLureId": "bobber_worm",
+    "preferredLureId": "live_shrimp_bait",
     "fightDifficulty": 0.72,
     "drawableName": "fish_eel",
     "bodyShape": "EEL",
+    "depthZone": "BOTTOM",
     "latinName": "Anguilla rostrata",
     "description": "A remarkable catadromous traveler born in the Sargasso Sea that ascends coastal estuaries into inland rivers, canals, and swamps for years before returning to the ocean to spawn. It forages nocturnally on worms, crabs, crayfish, and small fish along mud and rock bottoms. Its smooth serpentine body shifts from olive-yellow in fresh water to metallic silver-bronze before seaward migration.",
     "colorVariants": [
@@ -2583,10 +2628,11 @@
     "minLengthTenthsIn": 75,
     "maxLengthTenthsIn": 155,
     "baseCoinValue": 14,
-    "preferredLureId": "crankbait_shad",
+    "preferredLureId": "cut_squid",
     "fightDifficulty": 0.38,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Dorosoma cepedianum",
     "description": "A deep-bodied silvery forage fish schooling across open river channels, spring runs, and brackish tidal reaches. Using fine gill rakers, it filter-feeds on microscopic phytoplankton and zooplankton in mid-water. Identified by its blunt rounded snout, long thread-like final dorsal ray, and the dark shoulder spot on young fish.",
     "colorVariants": [
@@ -2637,10 +2683,11 @@
     "minLengthTenthsIn": 42,
     "maxLengthTenthsIn": 80,
     "baseCoinValue": 12,
-    "preferredLureId": "crankbait_shad",
+    "preferredLureId": "live_finger_mullet",
     "fightDifficulty": 0.32,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "SURFACE",
     "latinName": "Dorosoma petenense",
     "description": "A smaller, bright-tailed schooling shad thriving in warm Florida canals, reservoirs, and clear spring-fed rivers. Constantly on the move in surface schools, it feeds on plankton while serving as prime forage for bass and crappie. Distinguished from gizzard shad by its pointed snout, projecting lower jaw, and distinct yellow-tinted caudal fin.",
     "colorVariants": [
@@ -2695,6 +2742,7 @@
     "fightDifficulty": 0.64,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Alosa sapidissima",
     "description": "An anadromous silver migrant ascending major Atlantic coastal rivers like the St. Johns each winter and spring to spawn. Famous among anglers for dramatic leaps and fierce runs in moving current, it feeds on plankton and tiny shrimp at sea. Recognizable by its metallic blue-green back, deeply forked tail, and row of dusky shoulder spots.",
     "colorVariants": [
@@ -2748,6 +2796,7 @@
     "fightDifficulty": 0.94,
     "drawableName": "fish_gar",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "BOTTOM",
     "latinName": "Acipenser desotoi",
     "description": "A majestic prehistoric anadromous fish migrating from Gulf coastal estuaries into clear Panhandle spring rivers during warm months. It vacuums benthic invertebrates, worms, and ghost shrimp from sandy bottoms using a protrusible mouth lined with four barbels. Covered in five rows of pale bony scutes and famous for launching completely clear of the river surface.",
     "colorVariants": [
@@ -2802,13 +2851,14 @@
     "fightDifficulty": 0.38,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Eugerres plumieri",
     "description": "A gleaming, compressed coastal fish abundant in brackish mangrove estuaries, sandy grass flats, and tidally connected canals. Extending its downward-protruding mouth, it sifts polychaete worms, tiny clams, and crustaceans from soft sand. Recognized by its mirror-silver sides marked with delicate dusky vertical bars and serrated gill margins.",
     "colorVariants": [
       {
         "variantId": "striped_mojarra_silver",
         "label": "Estuary Silver-Bar",
-        "bioNote": "Mirror-silver compressed body etched with 6\u20138 delicate slate vertical bars.",
+        "bioNote": "Mirror-silver compressed body etched with 6–8 delicate slate vertical bars.",
         "spawnWeight": 70.0,
         "preferredBiomes": [
           "BRACKISH_ESTUARY",
@@ -2856,6 +2906,7 @@
     "fightDifficulty": 0.4,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Gerres cinereus",
     "description": "A silvery flats and estuary cruiser roaming bright sand potholes, mangrove creeks, and shallow seagrass edges. It probes sandy bottoms in loose groups for small crabs, worms, and micro-mollusks. Easily distinguished from other mojarras by its bright canary-yellow pelvic fins and subtle dusky vertical flank bars.",
     "colorVariants": [
@@ -2912,6 +2963,7 @@
     "fightDifficulty": 0.44,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "SURFACE",
     "latinName": "Mugil cephalus",
     "description": "One of the most adaptable fishes in Florida, schooling from offshore piers and turquoise flats all the way into inland springs and canals. It grazes on benthic algae, diatoms, and organic detritus, and is famous for dramatic leaps out of calm water. Identified by its blunt snout, adipose eyelid, and clean silver flanks with faint horizontal stripes.",
     "colorVariants": [
@@ -2969,6 +3021,7 @@
     "fightDifficulty": 0.48,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Ariopsis felis",
     "description": "A ubiquitous coastal marine catfish patrolling sandy estuaries, seagrass flats, and nearshore pier pilings. Opportunistic bottom scavengers, they use six sensory barbels to locate shrimp, crabs, worms, and cut bait in turbid water. Recognized by their bronze-gray back, forked tail, and stout serrated dorsal and pectoral spines.",
     "colorVariants": [
@@ -3023,6 +3076,7 @@
     "fightDifficulty": 0.56,
     "drawableName": "fish_channel_catfish",
     "bodyShape": "CATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Bagre marinus",
     "description": "A sleeker, steely-blue saltwater catfish cruising brackish passes, deeper bays, and offshore pier channels. Stronger fighters than hardheads, they feed actively on crabs, shrimp, and schooling baitfish along current edges. Instantly identified by the long, ribbon-like fleshy filaments streaming off their dorsal and pectoral spines.",
     "colorVariants": [
@@ -3077,6 +3131,7 @@
     "fightDifficulty": 0.42,
     "drawableName": "fish_redfish",
     "bodyShape": "DRUM",
+    "depthZone": "BOTTOM",
     "latinName": "Micropogonias undulatus",
     "description": "A lively member of the drum family inhabiting muddy and sandy estuaries, tidal creeks, and nearshore grass flats. Named for the rhythmic croaking sound made by vibrating muscles against its swim bladder, it feeds on worms, shrimp, and tiny crabs. Recognized by its brassy-silver flanks crossed by wavy diagonal bars and tiny chin barbels.",
     "colorVariants": [
@@ -3131,6 +3186,7 @@
     "fightDifficulty": 0.38,
     "drawableName": "fish_redfish",
     "bodyShape": "DRUM",
+    "depthZone": "BOTTOM",
     "latinName": "Leiostomus xanthurus",
     "description": "A compact, schooling estuarine drum roaming sandy bay bottoms, seagrass edges, and coastal channels. It roots steadily through bottom sediments for polychaete worms, amphipods, and small bivalves. Easily identified by its mildly forked tail, faint oblique golden bars, and a crisp round black spot directly behind the upper gill cover.",
     "colorVariants": [
@@ -3185,6 +3241,7 @@
     "fightDifficulty": 0.35,
     "drawableName": "fish_bluegill",
     "bodyShape": "DRUM",
+    "depthZone": "MID_COLUMN",
     "latinName": "Bairdiella chrysoura",
     "description": "A shimmering miniature drum congregating along mangrove shadow lines, dock pilings, and shallow seagrass meadows. Active mainly at twilight and night, it feeds voraciously on grass shrimp, amphipods, and tiny baitfish. Distinguished by its pearl-silver compressed body, large eyes, and pale yellow lower fins.",
     "colorVariants": [
@@ -3238,6 +3295,7 @@
     "fightDifficulty": 0.46,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "MID_COLUMN",
     "latinName": "Cynoscion arenarius",
     "description": "A pale, delicate coastal drum abundant in sandy estuaries, bay channels, and deeper seagrass basins along the Gulf coast. It hunts schooling glass minnows, anchovies, and brown shrimp throughout the water column. Separated from spotted seatrout by its completely spotless pearly-silver sides and golden-yellow inner mouth.",
     "colorVariants": [
@@ -3293,6 +3351,7 @@
     "fightDifficulty": 0.6,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lutjanus griseus",
     "description": "A sharp-eyed, structure-loving snapper transitioning from mangrove roots and estuaries as juveniles to grass flats and offshore reefs as adults. Renowned for wary, lightning-fast steals of live shrimp and pilchards around pilings and ledges. Identified by its gray-to-copper flanks, crimson fin tint, and a bold dark diagonal stripe running through the eye.",
     "colorVariants": [
@@ -3363,13 +3422,14 @@
     "fightDifficulty": 0.66,
     "drawableName": "fish_jack",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Archosargus probatocephalus",
     "description": "A clever, bait-stealing coastal porgy tightly bound to barnacle-encrusted bridge pilings, oyster bars, and inshore reefs. Equipped with remarkably human-like incisor and molar teeth, it crushes fiddler crabs, barnacles, and mussels effortlessly. Instantly recognized by its deep silver body crossed by five to six bold charcoal vertical bars.",
     "colorVariants": [
       {
         "variantId": "sheepshead_convict_silver",
         "label": "Piling Convict Silver",
-        "bioNote": "Bright silvery-gray body crossed by 5\u20136 razor-sharp charcoal vertical bars.",
+        "bioNote": "Bright silvery-gray body crossed by 5–6 razor-sharp charcoal vertical bars.",
         "spawnWeight": 65.0,
         "preferredBiomes": [
           "BRACKISH_ESTUARY",
@@ -3418,6 +3478,7 @@
     "fightDifficulty": 0.62,
     "drawableName": "fish_flounder",
     "bodyShape": "FLATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Paralichthys lethostigma",
     "description": "A master of coastal camouflage lying half-buried along sandy estuary drop-offs, creek mouths, and pier channels. Waiting motionless with both eyes on its left side, it lunges upward to engulf passing mullet, shrimp, and pinfish. Unlike gulf flounder, its mottled olive-brown body lacks crisp triangle-arranged dark ocelli.",
     "colorVariants": [
@@ -3473,6 +3534,7 @@
     "fightDifficulty": 0.64,
     "drawableName": "fish_tarpon",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "SURFACE",
     "latinName": "Elops saurus",
     "description": "An acrobatic silver speedster racing through brackish passes, sunlit grass flats, and lighted coastal piers. Feeding aggressively on glass minnows and shrimp, it erupts into frantic cartwheeling jumps the instant it feels a hook. Slender and streamlined like a miniature tarpon, covered in fine mirror-chrome scales with a deeply forked tail.",
     "colorVariants": [
@@ -3528,6 +3590,7 @@
     "fightDifficulty": 0.8,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Caranx hippos",
     "description": "A relentless, heavy-shouldered coastal predator hunting in marauding packs across estuaries, grass flats, and offshore piers. Smashing surface mullet and menhaden with audible splashes, it delivers scorching drag runs well above its weight class. Recognized by its steep blunt profile, dark gill spot, bony tail scutes, and vivid yellow lower fins.",
     "colorVariants": [
@@ -3583,13 +3646,14 @@
     "fightDifficulty": 0.84,
     "drawableName": "fish_redfish",
     "bodyShape": "DRUM",
+    "depthZone": "BOTTOM",
     "latinName": "Pogonias cromis",
     "description": "A massive, bottom-cruising coastal drum patrolling oyster reefs, bridge pilings, and shallow flats across the Southeast. Using rows of chin barbels to feel along the seabed, it crushes clams, oysters, and blue crabs with powerful throat teeth. Juveniles display bold black vertical bars that fade into solid charcoal-brass on giant adults.",
     "colorVariants": [
       {
         "variantId": "black_drum_juvenile_bar",
         "label": "Barred Puppy Drum",
-        "bioNote": "Younger silver-gray fish crossed by 4\u20135 bold jet-black vertical bands.",
+        "bioNote": "Younger silver-gray fish crossed by 4–5 bold jet-black vertical bands.",
         "spawnWeight": 45.0,
         "preferredBiomes": [
           "BRACKISH_ESTUARY",
@@ -3650,10 +3714,11 @@
     "minLengthTenthsIn": 175,
     "maxLengthTenthsIn": 420,
     "baseCoinValue": 52,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "heavy_cut_bait",
     "fightDifficulty": 0.84,
     "drawableName": "fish_redfish",
     "bodyShape": "DRUM",
+    "depthZone": "BOTTOM",
     "latinName": "Sciaenops ocellatus",
     "description": "One of Florida's most beloved inshore gamefish, tailing across shallow seagrass flats, cruising mangrove shorelines, and spawning off coastal inlets. It roots along the bottom for blue crabs, shrimp, and finger mullet in both murky estuaries and crystal shallows. Famous for its burnished copper-bronze back and one or more ringed black ocelli near the tail.",
     "colorVariants": [
@@ -3740,6 +3805,7 @@
     "fightDifficulty": 0.88,
     "drawableName": "fish_snook",
     "bodyShape": "SNOOK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Centropomus undecimalis",
     "description": "A sleek, warm-water coastal icon ambushing prey around mangrove shorelines, seawalls, passes, and tidal canals. Sensitive to cold snaps, it waits in moving shadow lines to inhale pilchards, mullet, and shrimp with a trademark surface pop. Unmistakable for its sloped pike-like snout, protruding lower jaw, and razor-sharp black lateral stripe.",
     "colorVariants": [
@@ -3811,6 +3877,7 @@
     "fightDifficulty": 0.76,
     "drawableName": "fish_snook",
     "bodyShape": "SNOOK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Centropomus parallelus",
     "description": "A smaller, deeper-bodied cousin of the common snook favoring freshwater spillways, calm mangrove lagoons, and warm South Florida canals. It stalks grass shrimp, mosquitofish, and small mullet tight against overhanging shoreline cover. Distinguished by its steeper dorsal profile, larger scales, bold black lateral line, and warm yellow fins.",
     "colorVariants": [
@@ -3850,7 +3917,7 @@
   {
     "id": "tarpon",
     "commonName": "Tarpon",
-    "tagline": "The Silver King \u2014 explosive high-flying legend of passes, flats, and estuaries.",
+    "tagline": "The Silver King — explosive high-flying legend of passes, flats, and estuaries.",
     "rarity": "TROPHY",
     "nativeBiomes": [
       "BRACKISH_ESTUARY",
@@ -3866,6 +3933,7 @@
     "fightDifficulty": 0.96,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "SURFACE",
     "latinName": "Megalops atlanticus",
     "description": "The legendary Silver King of Florida passes, sunlit grass flats, and backcountry mangrove creeks. Capable of gulping surface air with a modified swim bladder, it hunts crabs, mullet, and threadfin herring before unleashing jaw-dropping aerial leaps. Draped in mirror-bright armor scales with an upturned jaw and a long trailing dorsal fin filament.",
     "colorVariants": [
@@ -3937,6 +4005,7 @@
     "fightDifficulty": 0.97,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "SURFACE",
     "latinName": "Carcharhinus leucas",
     "description": "A stout, powerful apex shark uniquely capable of regulating internal salt levels to swim freely from offshore reefs into brackish estuaries and freshwater rivers. Patrols turbid passes and deep channels hunting mullet, catfish, stingrays, and jacks. Recognized by its blunt rounded snout, heavy slate-gray torso, and tall triangular first dorsal fin.",
     "colorVariants": [
@@ -4008,6 +4077,7 @@
     "fightDifficulty": 0.9,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "SURFACE",
     "latinName": "Carcharhinus limbatus",
     "description": "A fast, streamlined coastal shark famous for spinning high above the surface while chasing schooling menhaden and mullet along beaches and reefs. It frequents clear coastal flats, passes, and offshore pier drop-offs in warm months. Identified by its pointed snout, crisp white flank wedge, and ink-black tips on the pectoral and tail fins.",
     "colorVariants": [
@@ -4062,6 +4132,7 @@
     "fightDifficulty": 0.92,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "SURFACE",
     "latinName": "Negaprion brevirostris",
     "description": "A coastal shark intimately tied to mangrove nurseries and sandy turquoise grass flats across South Florida and the Keys. Social and nocturnal, it patrols shallow flats hunting pinfish, grunts, crabs, and small rays. Instantly distinguished by its warm sandy-yellow skin and two dorsal fins of nearly identical size.",
     "colorVariants": [
@@ -4115,6 +4186,7 @@
     "fightDifficulty": 0.88,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "BOTTOM",
     "latinName": "Ginglymostoma cirratum",
     "description": "A stout, slow-cruising reef shark resting by day under coral ledges and pier pilings before foraging actively at night. Powerful suction lets it pull spiny lobsters, conchs, octopus, and reef fish straight out of crevices. Recognized by its tawny brown skin, pair of sensory mouth barbels, and long sweepingly rounded upper tail lobe.",
     "colorVariants": [
@@ -4170,6 +4242,7 @@
     "fightDifficulty": 0.34,
     "drawableName": "fish_bluegill",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lagodon rhomboides",
     "description": "An energetic little porgy swarming every grass flat, mangrove creek, and pier piling along the Florida coastline. Armed with sharp forward-pointing dorsal spines, it nibbles algae, shrimp, and tiny crustaceans while feeding nearly every larger inshore predator. Brightly patterned with electric blue and gold stripes and a dark spot behind the gill cover.",
     "colorVariants": [
@@ -4224,6 +4297,7 @@
     "fightDifficulty": 0.38,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Orthopristis chrysoptera",
     "description": "A lively seagrass grunt common over sandy grass flats, bay channels, and oyster edges throughout coastal Florida. Named for the audible grunting sound produced by grinding its pharyngeal teeth, it eats shrimp, worms, and small crabs. Marked by purplish-silver sides patterned with neat oblique brass-and-blue streaks.",
     "colorVariants": [
@@ -4277,6 +4351,7 @@
     "fightDifficulty": 0.44,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Haemulon plumierii",
     "description": "A cornerstone fish of Florida's patch reefs, rocky flats, and nearshore piers, often forming dense daytime resting schools. At dusk it fans out across neighboring seagrass beds to forage on crabs, worms, and brittle stars. Recognizable by its vivid orange-red mouth lining and alternating powder-blue and yellow stripes across the cheeks.",
     "colorVariants": [
@@ -4331,6 +4406,7 @@
     "fightDifficulty": 0.44,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Haemulon sciurus",
     "description": "A dazzling reef and seagrass grunt congregating beneath overhanging coral heads and mangrove edges in clear coastal water. Like other grunts, it disperses over sandy flats after sunset to hunt crustaceans, mollusks, and small fishes. Unmistakable for its rich golden-yellow body striped with electric cobalt lines and contrasting charcoal tail.",
     "colorVariants": [
@@ -4384,6 +4460,7 @@
     "fightDifficulty": 0.42,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Haemulon parra",
     "description": "A silvery schooling grunt cruising clear turtle-grass beds, mangrove passes, and shallow patch reefs of South Florida. It forages primarily at night on shrimp, small crabs, and benthic worms around rubble edges. Distinguished from white grunt by its cleaner pearl-silver body, faint bronze scale spots, and dark dusky tail margin.",
     "colorVariants": [
@@ -4435,10 +4512,11 @@
     "minLengthTenthsIn": 55,
     "maxLengthTenthsIn": 102,
     "baseCoinValue": 15,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "cut_squid",
     "fightDifficulty": 0.4,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Chloroscombrus chrysurus",
     "description": "A thin, wafer-like coastal jack schooling around sunlit piers, passes, and nearshore flats during warm months. It feeds on tiny fishes, copepods, and drifting plankton near the surface and under floating cover. Easily recognized by its deeply curved lower belly profile, bright yellow forked tail, and distinct black saddle atop the tail base.",
     "colorVariants": [
@@ -4489,10 +4567,11 @@
     "minLengthTenthsIn": 120,
     "maxLengthTenthsIn": 240,
     "baseCoinValue": 18,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "live_finger_mullet",
     "fightDifficulty": 0.48,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Strongylura marina",
     "description": "A slender, surface-skimming predator patrolling glassy seagrass flats, tidal creeks, and dock lights. It stalks silversides and fry just below the surface before striking sideways with long, needle-toothed jaws. Translucent sea-green above and silver below, frequently skittering across the water when startled.",
     "colorVariants": [
@@ -4542,10 +4621,11 @@
     "minLengthTenthsIn": 75,
     "maxLengthTenthsIn": 155,
     "baseCoinValue": 16,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "bobber_worm",
     "fightDifficulty": 0.42,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "BOTTOM",
     "latinName": "Synodus foetens",
     "description": "A stealthy cylindrical bottom predator resting propped on its pelvic fins over white sand flats and reef rubble. Blending seamlessly into sandy patches, it launches upward at blistering speed to grab passing minnows and shrimp. Recognized by its mottled sand-tan saddles, reptilian head, and wide mouth packed with fine needle teeth.",
     "colorVariants": [
@@ -4599,6 +4679,7 @@
     "fightDifficulty": 0.64,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "MID_COLUMN",
     "latinName": "Cynoscion nebulosus",
     "description": "A prized inshore gamefish patrolling lush seagrass meadows, oyster edges, and tidal mangrove shorelines across Florida. It ambushes shrimp, pinfish, and finger mullet along current seams using twin canine teeth at the front of its upper jaw. Instantly identified by its iridescent silver-teal flanks and crisp ink-black spots across the back, dorsal, and tail fins.",
     "colorVariants": [
@@ -4668,6 +4749,7 @@
     "fightDifficulty": 0.6,
     "drawableName": "fish_flounder",
     "bodyShape": "FLATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Paralichthys albigutta",
     "description": "A keen-eyed ambush flatfish favoring clear, sandy seagrass potholes, passes, and nearshore reef margins. Lying flush with white quartz sand, it darts upward to engulf passing shrimp, pinfish, and small grunts. Easily separated from southern flounder by three prominent dark ocellated spots arranged in a distinct triangle.",
     "colorVariants": [
@@ -4721,6 +4803,7 @@
     "fightDifficulty": 0.68,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "BOTTOM",
     "latinName": "Trachinotus carolinus",
     "description": "A treasured surf-and-flats speedster patrolling sandy troughs, clear passes, and pier pilings along both Florida coasts. It sifts the turbulent swash zone for mole crabs, coquina clams, and small crustaceans. Admired for its satin-silver compressed body, butter-yellow throat and anal fin, and lightning-fast side-to-side runs.",
     "colorVariants": [
@@ -4776,6 +4859,7 @@
     "fightDifficulty": 0.72,
     "drawableName": "fish_snook",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "MID_COLUMN",
     "latinName": "Pomatomus saltatrix",
     "description": "A voracious migratory predator slicing through schools of mullet, menhaden, and glass minnows along beaches, passes, and piers. Armed with razor-sharp triangular teeth, feeding blitzes frequently churn the surface into white foam. Recognized by its stout metallic blue-green back, gleaming silver flanks, and forked tail.",
     "colorVariants": [
@@ -4830,6 +4914,7 @@
     "fightDifficulty": 0.72,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "MID_COLUMN",
     "latinName": "Scomberomorus maculatus",
     "description": "A sleek, torpedo-shaped coastal speedster racing across clear passes, sandy flats, and nearshore reefs during spring and fall runs. Hunting in fast-moving packs, it rockets skyward through schools of glass minnows and pilchards. Easily distinguished by its emerald-blue back, mirror-silver sides, and scattered bronze-gold oval spots.",
     "colorVariants": [
@@ -4884,6 +4969,7 @@
     "fightDifficulty": 0.76,
     "drawableName": "fish_spotted_seatrout",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "MID_COLUMN",
     "latinName": "Scomberomorus regalis",
     "description": "A tropical reef-edge mackerel patrolling clear patch reefs, outer grass flats, and sunlit drop-offs of South Florida and the Keys. A relentless sight hunter, it chases ballyhoo, pilchards, and reef silversides at blistering speeds. Separated from Spanish mackerel by a continuous bronze stripe along the side flanked by golden dashes.",
     "colorVariants": [
@@ -4938,6 +5024,7 @@
     "fightDifficulty": 0.54,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lutjanus synagris",
     "description": "A vibrant, schooling coastal snapper abundant over seagrass edges, patch reefs, and nearshore rocky ledges. It feeds heavily at dusk and night on bottom crabs, shrimp, worms, and small reef fishes. Identified by its silvery-pink body traced with golden horizontal stripes, crimson tail, and a dark blotch beneath the soft dorsal fin.",
     "colorVariants": [
@@ -4988,10 +5075,11 @@
     "minLengthTenthsIn": 240,
     "maxLengthTenthsIn": 480,
     "baseCoinValue": 44,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "rigged_ballyhoo",
     "fightDifficulty": 0.76,
     "drawableName": "fish_gar",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Tylosurus crocodilus",
     "description": "The largest needlefish of Florida waters, patrolling clear grass flats, reef edges, and offshore piers near the surface. Built like a chrome javelin, it leaps spectacularly across the water while chasing ballyhoo and schooling silversides. Recognized by its heavy toothed beak, teal-to-indigo back, and dark fleshy keel at the tail base.",
     "colorVariants": [
@@ -5045,6 +5133,7 @@
     "fightDifficulty": 0.82,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "MID_COLUMN",
     "latinName": "Sphyrna tiburo",
     "description": "A nimble, shovel-headed coastal hammerhead cruising shallow turtle-grass meadows and warm tidal estuaries in small groups. Uniquely omnivorous among sharks, it crushes blue crabs and shrimp while also digesting seagrass blades. Distinguished by its smooth rounded cephalofoil head and sleek gray-brown flanks.",
     "colorVariants": [
@@ -5100,6 +5189,7 @@
     "fightDifficulty": 0.86,
     "drawableName": "fish_flounder",
     "bodyShape": "FLATFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Hypanus americanus",
     "description": "A graceful winged bottom-glider cruising sandy seagrass flats, mangrove basins, and nearshore reef channels. Flapping its broad pectoral fins to excavate sand, it feeds on clams, marine worms, shrimp, and small crabs. Its olive-gray to warm-brown diamond disc blends effortlessly into flat sandy bottoms.",
     "colorVariants": [
@@ -5154,6 +5244,7 @@
     "fightDifficulty": 0.82,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "SURFACE",
     "latinName": "Lobotes surinamensis",
     "description": "A quirky, prehistoric-looking pelagic-and-flats ambush fish famous for floating on its side beneath channel markers, buoys, and drifting sargassum mats. Mimicking a dead mangrove leaf, it waits for shrimp, small crabs, and baitfish to swim within striking range. Named for its enlarged rounded dorsal and anal fins that frame the tail like three lobes.",
     "colorVariants": [
@@ -5208,7 +5299,7 @@
   {
     "id": "bonefish",
     "commonName": "Bonefish",
-    "tagline": "The Grey Ghost \u2014 lightning-fast shallow-water flats icon.",
+    "tagline": "The Grey Ghost — lightning-fast shallow-water flats icon.",
     "rarity": "TROPHY",
     "nativeBiomes": [
       "GRASS_FLATS"
@@ -5222,6 +5313,7 @@
     "fightDifficulty": 0.9,
     "drawableName": "fish_tarpon",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "BOTTOM",
     "latinName": "Albula vulpes",
     "description": "The legendary Grey Ghost of shallow turquoise seagrass flats, famous for tailing in ankle-deep water while rooting for crabs and shrimp. Spooky and explosive, a hooked bonefish strips line across the flat in blistering hundred-yard runs. Its torpedo chrome body acts like a living mirror over bright coral sand.",
     "colorVariants": [
@@ -5275,6 +5367,7 @@
     "fightDifficulty": 0.94,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "BOTTOM",
     "latinName": "Trachinotus falcatus",
     "description": "An ultra-wary, crescent-tailed coastal trophy cruising sunlit flats and offshore wrecks across South Florida and the Keys. It feeds selectively on crabs, sea urchins, and clams, making every sight-cast hookup a career milestone. Recognized by its tall compressed silver-teal body, sickle-shaped fins, and soft golden breast.",
     "colorVariants": [
@@ -5324,10 +5417,11 @@
     "minLengthTenthsIn": 100,
     "maxLengthTenthsIn": 210,
     "baseCoinValue": 22,
-    "preferredLureId": "gold_spoon",
+    "preferredLureId": "cut_squid",
     "fightDifficulty": 0.56,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "MID_COLUMN",
     "latinName": "Caranx crysos",
     "description": "A tireless, hard-charging reef jack swarming offshore piers, channel buoys, and patch reefs in fast-moving schools. Feeding aggressively on small baitfish and shrimp, it fights with a rapid vibrating pull all the way to the pier rail. Identified by its streamlined olive-green back, silvery-gold flanks, dark gill spot, and armored tail scutes.",
     "colorVariants": [
@@ -5381,6 +5475,7 @@
     "fightDifficulty": 0.38,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Haemulon aurolineatum",
     "description": "A lively reef grunt schooling tightly around coral ledges, artificial wrecks, and nearshore pier pilings. It forages across adjacent sand pockets at night for small crustaceans, worms, and plankton. Easily recognized by its pale silver body, golden-bronze lateral stripe, and bold round black spot at the base of the tail.",
     "colorVariants": [
@@ -5434,13 +5529,14 @@
     "fightDifficulty": 0.4,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Diplectrum formosum",
     "description": "A colorful miniature sea bass occupying sandy rubble aprons around patch reefs, ledges, and pier bottoms. Territorial and eager to strike bottom rigs, it feeds on small shrimp, crabs, and gobies. Adorned with dusky vertical double bars and delicate glowing blue-and-yellow wavy lines across its cheeks.",
     "colorVariants": [
       {
         "variantId": "sand_perch_banded",
         "label": "Rubble Banded Tan",
-        "bioNote": "Tan-olive body crossed by 6\u20137 dusky double bars and glowing pale blue-yellow cheek lines.",
+        "bioNote": "Tan-olive body crossed by 6–7 dusky double bars and glowing pale blue-yellow cheek lines.",
         "spawnWeight": 70.0,
         "preferredBiomes": [
           "OFFSHORE_REEF_PIER",
@@ -5487,6 +5583,7 @@
     "fightDifficulty": 0.54,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Centropristis striata",
     "description": "A stout reef-and-piling bottom dweller favoring rocky ledges, artificial reefs, and hard-bottom piers along both Southeast coasts. It ambushes crabs, shrimp, clams, and small fishes tight against hard structure. Distinguished by its smoky charcoal diamond-edged scales, scalloped tail filament, and the glowing cobalt forehead hump of breeding males.",
     "colorVariants": [
@@ -5540,13 +5637,14 @@
     "fightDifficulty": 0.6,
     "drawableName": "fish_jack",
     "bodyShape": "SUNFISH",
+    "depthZone": "MID_COLUMN",
     "latinName": "Chaetodipterus faber",
     "description": "A graceful disc-shaped reef fish hovering in shimmering vertical clouds around bridge pilings, piers, and offshore wrecks. Curious and bold, it nibbles jellyfish, hydroids, sponges, and crustaceans suspended in the current. Juveniles and mid-sized fish display crisp black vertical bands that soften to pewter-silver on older offshore adults.",
     "colorVariants": [
       {
         "variantId": "spadefish_silver_bar",
         "label": "Piling Zebra-Bar",
-        "bioNote": "Bright silver disc crossed by 4\u20136 bold black vertical bands.",
+        "bioNote": "Bright silver disc crossed by 4–6 bold black vertical bands.",
         "spawnWeight": 65.0,
         "preferredBiomes": [
           "OFFSHORE_REEF_PIER",
@@ -5593,6 +5691,7 @@
     "fightDifficulty": 0.68,
     "drawableName": "fish_jack",
     "bodyShape": "SUNFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Balistes capriscus",
     "description": "A tough, leather-skinned reef brawler patrolling rocky ledges, artificial reefs, and deep pier pilings. Capable of locking its first dorsal spine upright inside crevices, it uses chisel teeth to crack crabs, sea urchins, and barnacles. Its olive-gray compressed body flashes sky-blue dorsal flecks and dusky excitement saddles.",
     "colorVariants": [
@@ -5646,6 +5745,7 @@
     "fightDifficulty": 0.64,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Ocyurus chrysurus",
     "description": "A streamlined, schooling reef snapper suspended high above sunlit coral heads, outer ledges, and deep grass edges. Drawn readily into current chum lines, it darts rapidly after shrimp, squid, and reef silversides. Unmistakable for its bright lemon-gold mid-lateral stripe flaring into a deeply forked yellow tail.",
     "colorVariants": [
@@ -5695,10 +5795,11 @@
     "minLengthTenthsIn": 110,
     "maxLengthTenthsIn": 205,
     "baseCoinValue": 36,
-    "preferredLureId": "bucktail_jig",
+    "preferredLureId": "live_shrimp_bait",
     "fightDifficulty": 0.6,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "BOTTOM",
     "latinName": "Rhomboplites aurorubens",
     "description": "Known to offshore anglers as the beeliner, this ruby-red snapper forms large schools above deep reef shelves and limestone ridges. It feeds mid-water on squid, small pelagic crustaceans, and juvenile reef fishes. Distinguished from red snapper by its sleeker body, vivid vermilion-red back, and fine oblique gold flank lines.",
     "colorVariants": [
@@ -5752,6 +5853,7 @@
     "fightDifficulty": 0.78,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "MID_COLUMN",
     "latinName": "Lutjanus analis",
     "description": "A powerful, keen-eyed snapper roaming both shallow turquoise flats and deep coral ledges across South Florida. It patrols sandy borders hunting crabs, conch, shrimp, and small grunts with fierce initial runs. Identified by its olive back, rosy lower flanks, crisp blue cheek line, and a neat black spot below the soft dorsal fin.",
     "colorVariants": [
@@ -5805,6 +5907,7 @@
     "fightDifficulty": 0.76,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Lachnolaimus maximus",
     "description": "A long-snouted reef wrasse gliding over coral rubble and open sand patches to root out clams, crabs, and sea urchins. Sequential hermaphrodites, they begin life as pale mottled coral females before dominant individuals transform into large males. Mature alpha males sport elongated dorsal plumes and a striking burgundy-black forehead mask.",
     "colorVariants": [
@@ -5873,6 +5976,7 @@
     "fightDifficulty": 0.84,
     "drawableName": "fish_mangrove_snapper",
     "bodyShape": "SNAPPER_GRUNT",
+    "depthZone": "BOTTOM",
     "latinName": "Lutjanus campechanus",
     "description": "A prized crimson reef icon schooling over offshore wrecks, limestone ledges, and deep artificial structure. A voracious bottom-and-midwater predator, it strikes reef fishes, squid, crabs, and octopus before diving hard for cover. Recognized by its rich rosy-crimson body, pointed anal fin, and bright ruby-red eye.",
     "colorVariants": [
@@ -5926,6 +6030,7 @@
     "fightDifficulty": 0.88,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Mycteroperca microlepis",
     "description": "A muscular reef ambusher that spends its youth camouflaged in shallow seagrass beds before moving to offshore ledges and wrecks. Striking baitfish and crabs with brute force, it immediately tries to wedge itself back inside rocky caves. Easily identified by its pale brownish-gray sides marked with dark wormlike kiss-marks and blackened male belly margins.",
     "colorVariants": [
@@ -5993,6 +6098,7 @@
     "fightDifficulty": 0.86,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Epinephelus morio",
     "description": "A stocky, territorial reef-dweller famous for excavating sandy potholes beneath limestone ledges along the Gulf shelf. It inhales crabs, spiny lobsters, octopus, and small reef fishes directly off the hard bottom. Colored rich terracotta-red with pale chalky blotches, and capable of flashing bold pale-and-rust bands while resting.",
     "colorVariants": [
@@ -6045,6 +6151,7 @@
     "fightDifficulty": 0.92,
     "drawableName": "fish_jack",
     "bodyShape": "TARPON_JACK",
+    "depthZone": "BOTTOM",
     "latinName": "Seriola dumerili",
     "description": "Nicknamed the Reef Donkey for its punishing deep-water stamina, this heavyweight jack patrols offshore wrecks, towers, and reef drop-offs. Traveling in aggressive packs, it slashes through blue runners, pinfish, and squid with ferocious power. Marked by an olive-blue back, gleaming amber flank stripe, and a bold diagonal dark bar running through the eye.",
     "colorVariants": [
@@ -6098,6 +6205,7 @@
     "fightDifficulty": 0.9,
     "drawableName": "fish_shark",
     "bodyShape": "SHARK_RAY",
+    "depthZone": "BOTTOM",
     "latinName": "Rachycentron canadum",
     "description": "A curious, broad-headed coastal cruiser often seen shadowing manta rays, sea turtles, channel buoys, and offshore wrecks. A fierce sight-feeder with marathon stamina, it devours crabs, squid, and schooling baitfish. Its sleek dark chocolate-brown body is framed by twin silvery-white lateral stripes and a broad flattened head.",
     "colorVariants": [
@@ -6151,6 +6259,7 @@
     "fightDifficulty": 0.9,
     "drawableName": "fish_billfish",
     "bodyShape": "TROUT_MACKEREL",
+    "depthZone": "SURFACE",
     "latinName": "Scomberomorus cavalla",
     "description": "A blazing pelagic torpedo streaking along offshore piers, reef rips, and coastal bait schools during seasonal migrations. Known for sky-high skyrocket strikes on live blue runners and menhaden, it peels hundreds of feet of line in seconds. Identified by its iridescent blue-green back, unspotted chrome sides, and sharply dipping lateral line.",
     "colorVariants": [
@@ -6204,6 +6313,7 @@
     "fightDifficulty": 0.88,
     "drawableName": "fish_chain_pickerel",
     "bodyShape": "PIKE_GAR",
+    "depthZone": "SURFACE",
     "latinName": "Sphyraena barracuda",
     "description": "A razor-toothed silver sentinel hovering motionless over patch reefs, pier pilings, and sunny seagrass flats. Capable of explosive ambush bursts exceeding 30 mph, it slices cleanly through needlefish, grunts, and jacks. Recognized by its jutting fang-lined jaw, chrome torpedo torso, and scattered ink-black blotches near the rear flank.",
     "colorVariants": [
@@ -6225,7 +6335,7 @@
       {
         "variantId": "barracuda_flats_barred",
         "label": "Flats Ambush Bars",
-        "bioNote": "Shallow-water predator darkening 18\u201322 vertical camouflage bars over seagrass.",
+        "bioNote": "Shallow-water predator darkening 18–22 vertical camouflage bars over seagrass.",
         "spawnWeight": 35.0,
         "preferredBiomes": [
           "GRASS_FLATS"
@@ -6256,6 +6366,7 @@
     "fightDifficulty": 0.92,
     "drawableName": "fish_mahi",
     "bodyShape": "MAHI_PELAGIC",
+    "depthZone": "SURFACE",
     "latinName": "Coryphaena hippurus",
     "description": "Also called mahi-mahi, this fast-growing bluewater pelagic cruises offshore weedlines, floating debris, and current rips. An acrobatic aerial fighter, it hunts flying fish, squid, and small reef bait beneath drifting sargassum. Famous for dazzling living coloration of iridescent turquoise, cobalt crest, and blazing gold, while juveniles wear vertical camouflage bars.",
     "colorVariants": [
@@ -6324,6 +6435,7 @@
     "fightDifficulty": 0.98,
     "drawableName": "fish_grouper",
     "bodyShape": "GROUPER_HOGFISH",
+    "depthZone": "BOTTOM",
     "latinName": "Epinephelus itajara",
     "description": "The colossal sovereign of Florida pier pilings, bridges, and deep sunken wrecks, spending its juvenile years tucked among mangrove roots. Ambushing slow-moving crabs, spiny lobsters, rays, and reef fishes, it anchors to structure with immovable strength. Massive and mottled olive-ochre with broad rounded fins and dense dark head speckling.",
     "colorVariants": [
@@ -6391,6 +6503,7 @@
     "fightDifficulty": 0.99,
     "drawableName": "fish_billfish",
     "bodyShape": "BILLFISH",
+    "depthZone": "SURFACE",
     "latinName": "Istiophorus platypterus",
     "description": "The indigo-sailed crown jewel of Florida's offshore reef edge and Gulf Stream rips, especially prolific along the Atlantic coast each winter. Herding schooling pilchards and ballyhoo with its towering spotted sail and slender bill, it tail-walks dramatically across the swells. When excited during a hunt, electric-blue vertical beaded bars light up across its silver flanks.",
     "colorVariants": [
