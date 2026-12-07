@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Deeply forked silver king tail -->
+    <path
+        android:fillColor="#9BB4C7"
+        android:pathData="M30,48 L6,18 L20,48 L6,78 Z" />
+    <!-- Iconic dorsal fin with long trailing filament -->
+    <path
+        android:fillColor="#7F9CB3"
+        android:pathData="M78,28 L92,10 L100,28 Z" />
+    <path
+        android:strokeColor="#B8D0E0"
+        android:strokeWidth="2.5"
+        android:pathData="M90,14 Q68,20 44,28" />
+    <!-- Anal & pectoral fins -->
+    <path
+        android:fillColor="#A7C0D1"
+        android:pathData="M48,62 L40,78 L72,66 Z M94,66 L82,80 L106,68 Z" />
+    <!-- Bright chrome body -->
+    <path
+        android:fillColor="#C4D8E6"
+        android:pathData="M26,48 C40,26 84,22 124,30 C138,34 148,40 154,46 C146,58 132,68 108,70 C72,72 38,64 26,48 Z" />
+    <!-- Blue-steel dorsal sheen -->
+    <path
+        android:fillColor="#5B7E99"
+        android:pathData="M34,40 C56,24 94,22 130,32 C112,34 74,36 34,40 Z" />
+    <!-- Bright mirror belly -->
+    <path
+        android:fillColor="#F2F8FC"
+        android:pathData="M38,54 C68,68 114,68 144,54 C124,68 80,72 38,54 Z" />
+    <!-- Large tarpon eye -->
+    <path
+        android:fillColor="#FFF0B8"
+        android:pathData="M134,42 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <path
+        android:fillColor="#111A24"
+        android:pathData="M135,42 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
+</vector>

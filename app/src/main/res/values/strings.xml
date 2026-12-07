@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pocket Lagoon</string>
+    <string name="app_full_title">Pocket Lagoon: Cozy Fishing</string>
+    <string name="widget_name">Pocket Lagoon Tank</string>
+    <string name="widget_description">Showcase any catch from Pocket Lagoon in your Home Screen Tank and watch for a full passive crab trap.</string>
+</resources>

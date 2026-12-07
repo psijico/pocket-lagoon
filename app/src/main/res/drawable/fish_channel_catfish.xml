@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Deeply forked catfish tail -->
+    <path
+        android:fillColor="#556B7A"
+        android:pathData="M34,48 L6,22 L20,48 L6,74 Z" />
+    <!-- Tall dorsal spine fin -->
+    <path
+        android:fillColor="#4B5F6D"
+        android:pathData="M82,30 L94,10 L104,28 Z" />
+    <!-- Adipose fin -->
+    <path
+        android:fillColor="#556B7A"
+        android:pathData="M48,34 L58,26 L64,34 Z" />
+    <!-- Long anal fin -->
+    <path
+        android:fillColor="#7B8E9B"
+        android:pathData="M46,60 L78,72 L94,64 Z" />
+    <!-- Sleek slate body -->
+    <path
+        android:fillColor="#6A808F"
+        android:pathData="M28,48 C44,32 82,26 118,32 C134,36 146,43 150,49 C144,57 128,64 106,66 C74,68 44,60 28,48 Z" />
+    <!-- Pale silver belly -->
+    <path
+        android:fillColor="#CFD9DF"
+        android:pathData="M46,56 C74,66 116,65 144,54 C130,63 102,68 74,66 Z" />
+    <!-- Channel catfish dark speckles -->
+    <path
+        android:fillColor="#2E3D47"
+        android:pathData="M62,42 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M76,38 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M88,46 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M102,40 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 M68,50 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+    <!-- Barbels (whiskers) -->
+    <path
+        android:strokeColor="#3A4B56"
+        android:strokeWidth="2.4"
+        android:pathData="M144,50 Q154,58 156,70 M142,53 Q146,66 142,76 M146,44 Q154,36 156,28" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#E9D27A"
+        android:pathData="M132,44 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#161D22"
+        android:pathData="M133,44 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+</vector>

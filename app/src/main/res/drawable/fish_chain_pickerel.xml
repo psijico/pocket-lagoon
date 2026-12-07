@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Forked tail -->
+    <path
+        android:fillColor="#5B7334"
+        android:pathData="M24,48 L6,30 L15,48 L6,66 Z" />
+    <!-- Rear-set dorsal & anal fins (classic pike family) -->
+    <path
+        android:fillColor="#6C853C"
+        android:pathData="M36,36 L48,22 L62,34 Z M38,58 L48,72 L62,60 Z" />
+    <!-- Long torpedo body + duckbill snout -->
+    <path
+        android:fillColor="#738F3F"
+        android:pathData="M22,48 C34,34 86,32 126,38 L154,46 L154,52 L124,58 C86,64 36,60 22,48 Z" />
+    <!-- Cream belly -->
+    <path
+        android:fillColor="#E5EBC7"
+        android:pathData="M34,54 C68,61 112,60 144,52 C122,60 76,63 34,54 Z" />
+    <!-- Chain-link reticulated markings -->
+    <path
+        android:strokeColor="#3A4E1D"
+        android:strokeWidth="2.4"
+        android:pathData="M48,42 L56,50 L64,42 L72,50 L80,42 L88,50 L96,42 L104,50 L112,42" />
+    <!-- Vertical tear bar beneath eye -->
+    <path
+        android:strokeColor="#222E10"
+        android:strokeWidth="2.8"
+        android:pathData="M130,48 L128,58" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#F9DF68"
+        android:pathData="M130,44 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#161D0D"
+        android:pathData="M131,44 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

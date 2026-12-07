@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Crescent pelagic speed tail -->
+    <path
+        android:fillColor="#264D85"
+        android:pathData="M24,52 L6,24 L15,52 L6,80 Z" />
+    <!-- Iconic cobalt sail dorsal fin -->
+    <path
+        android:fillColor="#1E5CA8"
+        android:pathData="M40,42 C56,8 102,6 114,38 Z" />
+    <!-- Long ventral ribbons -->
+    <path
+        android:strokeColor="#2A62A8"
+        android:strokeWidth="3"
+        android:pathData="M104,60 Q88,78 72,86" />
+    <!-- Sleek silver-blue billfish torso + sword bill -->
+    <path
+        android:fillColor="#4B86C4"
+        android:pathData="M22,52 C42,40 84,36 122,44 L158,48 L122,56 C84,64 42,60 22,52 Z" />
+    <!-- Chrome silver flank -->
+    <path
+        android:fillColor="#DCEBF7"
+        android:pathData="M34,54 C64,61 98,61 124,54 C104,62 66,64 34,54 Z" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#F5DE7A"
+        android:pathData="M116,48 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
+    <path
+        android:fillColor="#0D192B"
+        android:pathData="M117,48 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+</vector>

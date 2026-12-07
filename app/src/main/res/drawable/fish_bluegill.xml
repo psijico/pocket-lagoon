@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Tail fin -->
+    <path
+        android:fillColor="#3A7C7E"
+        android:pathData="M36,48 L14,28 Q22,48 14,68 Z" />
+    <!-- Dorsal fin -->
+    <path
+        android:fillColor="#2E6B70"
+        android:pathData="M56,22 L70,10 L86,12 L104,18 L112,26 Z" />
+    <!-- Anal fin -->
+    <path
+        android:fillColor="#D4843E"
+        android:pathData="M56,74 L74,84 L96,76 Z" />
+    <!-- Deep oval sunfish body -->
+    <path
+        android:fillColor="#3D8A8C"
+        android:pathData="M32,48 C44,18 86,14 118,26 C134,32 146,42 150,48 C144,58 132,70 112,76 C80,84 44,74 32,48 Z" />
+    <!-- Warm orange-gold breast -->
+    <path
+        android:fillColor="#E99A3F"
+        android:pathData="M56,64 C80,78 118,74 140,56 C128,72 96,82 68,76 Z" />
+    <!-- Vertical sunfish bars -->
+    <path
+        android:strokeColor="#225257"
+        android:strokeWidth="4"
+        android:pathData="M62,28 L60,56 M76,24 L74,58 M90,24 L88,58 M104,26 L102,56" />
+    <!-- Bluegill ear flap -->
+    <path
+        android:fillColor="#16284C"
+        android:pathData="M114,42 C110,42 108,46 108,50 C108,54 112,56 116,54 C118,50 118,44 114,42 Z" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#FFF2B2"
+        android:pathData="M132,43 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#131922"
+        android:pathData="M133,43 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0" />
+</vector>

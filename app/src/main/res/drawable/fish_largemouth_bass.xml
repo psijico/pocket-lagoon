@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Tail fin -->
+    <path
+        android:fillColor="#4E6E3A"
+        android:pathData="M28,48 L8,26 Q16,48 8,70 Z" />
+    <!-- Dorsal spiny + soft fin -->
+    <path
+        android:fillColor="#436132"
+        android:pathData="M56,28 L66,14 L75,23 L86,15 L96,24 L106,28 Z" />
+    <!-- Ventral & anal fins -->
+    <path
+        android:fillColor="#7B9962"
+        android:pathData="M50,65 L40,78 L62,72 Z M86,69 L76,82 L98,74 Z" />
+    <!-- Main body (olive green back) -->
+    <path
+        android:fillColor="#5B7E43"
+        android:pathData="M26,48 C36,26 78,20 118,30 C134,34 146,42 152,48 C144,58 130,66 112,70 C74,76 38,66 26,48 Z" />
+    <!-- Pale cream belly -->
+    <path
+        android:fillColor="#DDE5C6"
+        android:pathData="M34,54 C54,68 96,72 138,57 C126,67 98,74 72,72 C50,70 38,62 34,54 Z" />
+    <!-- Signature dark lateral stripe -->
+    <path
+        android:fillColor="#2D4321"
+        android:pathData="M34,47 C58,42 96,42 130,47 C118,52 94,52 68,51 C52,51 40,51 34,47 Z" />
+    <!-- Gill curve -->
+    <path
+        android:strokeColor="#2D4321"
+        android:strokeWidth="2.5"
+        android:pathData="M116,35 C110,44 110,55 117,63" />
+    <!-- Wide bass jaw line -->
+    <path
+        android:strokeColor="#2D4321"
+        android:strokeWidth="2.5"
+        android:pathData="M150,49 C142,52 134,52 128,49" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#F7D354"
+        android:pathData="M132,42 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#182015"
+        android:pathData="M133,42 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

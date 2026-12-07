@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Rounded paddle tail -->
+    <path
+        android:fillColor="#5B5D32"
+        android:pathData="M32,48 C22,30 8,32 8,48 C8,64 22,66 32,48 Z" />
+    <!-- Iconic long undulating dorsal fin -->
+    <path
+        android:fillColor="#4B5728"
+        android:pathData="M34,36 Q52,20 72,26 Q92,20 110,30 L108,36 L34,38 Z" />
+    <!-- Pectoral/pelvic green-tinted fins -->
+    <path
+        android:fillColor="#3A8F5E"
+        android:pathData="M62,62 L52,74 L74,66 Z M96,64 L88,76 L108,68 Z" />
+    <!-- Muscular olive-bronze body -->
+    <path
+        android:fillColor="#6D6C3B"
+        android:pathData="M26,48 C38,30 82,26 122,34 C138,38 148,44 152,50 C146,58 134,64 114,66 C76,68 40,62 26,48 Z" />
+    <!-- Mottled flank highlights -->
+    <path
+        android:fillColor="#95935A"
+        android:pathData="M48,48 C68,42 96,42 118,48 C104,56 72,56 48,48 Z" />
+    <!-- Signature black ocellated tail spot with golden halo -->
+    <path
+        android:fillColor="#F0C652"
+        android:pathData="M24,42 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    <path
+        android:fillColor="#1A1C12"
+        android:pathData="M24,42 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#E9B84A"
+        android:pathData="M134,44 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#16180F"
+        android:pathData="M135,44 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

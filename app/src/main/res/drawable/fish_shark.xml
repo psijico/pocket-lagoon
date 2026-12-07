@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Heterocercal shark tail (tall upper lobe) -->
+    <path
+        android:fillColor="#596B78"
+        android:pathData="M30,48 L6,14 L22,48 L12,70 Z" />
+    <!-- Tall iconic dorsal fin -->
+    <path
+        android:fillColor="#536470"
+        android:pathData="M78,32 L92,8 L108,32 Z" />
+    <!-- Swept pectoral & pelvic fins -->
+    <path
+        android:fillColor="#4B5B66"
+        android:pathData="M88,58 L72,82 L106,62 Z M50,58 L42,70 L60,60 Z" />
+    <!-- Torpedo shark body -->
+    <path
+        android:fillColor="#6C7F8D"
+        android:pathData="M24,48 C44,32 88,26 128,36 C142,40 152,44 156,48 C146,56 128,62 102,64 C68,66 38,58 24,48 Z" />
+    <!-- Countershaded white belly -->
+    <path
+        android:fillColor="#E3EBEF"
+        android:pathData="M42,55 C74,64 114,62 146,52 C128,61 84,66 42,55 Z" />
+    <!-- Gill slits -->
+    <path
+        android:strokeColor="#34424C"
+        android:strokeWidth="2"
+        android:pathData="M110,42 L109,54 M115,42 L114,54 M120,42 L119,54" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#161D22"
+        android:pathData="M136,44 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+</vector>

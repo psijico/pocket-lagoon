@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Bright yellow forked tail -->
+    <path
+        android:fillColor="#F5C736"
+        android:pathData="M28,50 L6,22 L16,50 L6,78 Z" />
+    <!-- Full-length iridescent cobalt dorsal crest -->
+    <path
+        android:fillColor="#1E88C7"
+        android:pathData="M34,40 C58,14 114,10 144,24 L140,36 L34,46 Z" />
+    <!-- Long anal fin -->
+    <path
+        android:fillColor="#4EC28D"
+        android:pathData="M42,58 L96,74 L106,62 Z" />
+    <!-- Blunt bull-forehead Mahi body -->
+    <path
+        android:fillColor="#3CC47C"
+        android:pathData="M26,50 C44,34 86,28 136,24 C148,24 152,38 150,52 C146,62 126,68 96,66 C64,64 38,58 26,50 Z" />
+    <!-- Vivid golden flank -->
+    <path
+        android:fillColor="#F8D94B"
+        android:pathData="M46,52 C76,62 118,64 146,52 C132,64 92,68 46,52 Z" />
+    <!-- Electric blue speckles -->
+    <path
+        android:fillColor="#1A6FD1"
+        android:pathData="M78,44 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M94,40 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M110,46 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M124,42 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#FFF3A8"
+        android:pathData="M138,40 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#0E1E2E"
+        android:pathData="M139,40 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

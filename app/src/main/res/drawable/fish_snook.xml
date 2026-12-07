@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Bright yellow-edged forked tail -->
+    <path
+        android:fillColor="#E2B93B"
+        android:pathData="M30,48 L8,24 L18,48 L8,72 Z" />
+    <!-- Split dorsal fins -->
+    <path
+        android:fillColor="#7D8C96"
+        android:pathData="M80,28 L94,12 L106,28 Z M54,30 L66,18 L76,29 Z" />
+    <!-- Yellow pelvic/anal fins -->
+    <path
+        android:fillColor="#E8C24A"
+        android:pathData="M56,62 L48,76 L72,66 Z M92,66 L84,78 L106,68 Z" />
+    <!-- Sleek silver coastal body with sloped snoot -->
+    <path
+        android:fillColor="#B9C7D1"
+        android:pathData="M26,48 C40,28 84,22 122,32 L154,48 L146,56 C126,66 84,70 46,62 C36,60 30,54 26,48 Z" />
+    <!-- Bright chrome belly -->
+    <path
+        android:fillColor="#EEF4F7"
+        android:pathData="M38,54 C68,66 114,66 144,54 C124,66 80,70 38,54 Z" />
+    <!-- Iconic bold black lateral stripe from gill to tail -->
+    <path
+        android:strokeColor="#1B2126"
+        android:strokeWidth="3.5"
+        android:pathData="M18,48 C54,46 94,45 120,44" />
+    <!-- Protruding lower jaw -->
+    <path
+        android:strokeColor="#5A6973"
+        android:strokeWidth="2.4"
+        android:pathData="M154,48 L134,50" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#F9DF6D"
+        android:pathData="M132,42 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#11161A"
+        android:pathData="M133,42 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

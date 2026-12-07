@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Broad rounded flounder tail -->
+    <path
+        android:fillColor="#7F694C"
+        android:pathData="M34,48 L12,30 Q18,48 12,66 Z" />
+    <!-- Wide wrap-around fin fringe -->
+    <path
+        android:fillColor="#8C7454"
+        android:pathData="M30,48 C48,14 104,12 142,38 L150,48 L142,58 C104,84 48,82 30,48 Z" />
+    <!-- Sandy camouflaged flatfish body -->
+    <path
+        android:fillColor="#A38B67"
+        android:pathData="M36,48 C52,22 102,20 138,42 L146,48 L138,54 C102,76 52,74 36,48 Z" />
+    <!-- Camo spots & rings -->
+    <path
+        android:fillColor="#5A4730"
+        android:pathData="M62,38 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 M84,32 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M76,56 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M102,46 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 M112,60 m-2.8,0 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" />
+    <!-- Classic twin top-side eyes -->
+    <path
+        android:fillColor="#F6E08D"
+        android:pathData="M128,40 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 M132,48 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#1E1810"
+        android:pathData="M129,40 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 M133,48 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+</vector>

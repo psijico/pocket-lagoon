@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Red-gold fan tail -->
+    <path
+        android:fillColor="#D96B2B"
+        android:pathData="M30,48 L10,26 Q16,48 10,70 Z" />
+    <!-- Olive-gold dorsal fin -->
+    <path
+        android:fillColor="#7B8E2C"
+        android:pathData="M56,28 L72,14 L88,22 L106,16 L114,28 Z" />
+    <!-- Fiery orange-red ventral fins -->
+    <path
+        android:fillColor="#E05A2B"
+        android:pathData="M54,64 L44,80 L74,70 Z M92,68 L84,82 L106,70 Z" />
+    <!-- Vivid gold-green peacock bass body -->
+    <path
+        android:fillColor="#C9B634"
+        android:pathData="M26,48 C38,24 84,20 122,30 C138,34 148,42 152,48 C144,60 128,68 106,72 C70,76 38,66 26,48 Z" />
+    <!-- Bold black butterfly vertical bars -->
+    <path
+        android:strokeColor="#212B14"
+        android:strokeWidth="5"
+        android:pathData="M62,28 L60,54 M82,26 L80,56 M102,28 L100,54" />
+    <!-- Iconic ringed tail eyespot (ocellus) -->
+    <path
+        android:fillColor="#FCE265"
+        android:pathData="M26,44 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    <path
+        android:fillColor="#161C0E"
+        android:pathData="M26,44 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <!-- Crimson eye -->
+    <path
+        android:fillColor="#E84035"
+        android:pathData="M134,42 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#1B0E0E"
+        android:pathData="M135,42 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

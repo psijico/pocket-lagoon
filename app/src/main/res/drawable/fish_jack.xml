@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Deep forked yellow-gold jack tail -->
+    <path
+        android:fillColor="#E5BA3C"
+        android:pathData="M34,48 L8,18 L20,48 L8,78 Z" />
+    <!-- Tall sickle dorsal & anal fins -->
+    <path
+        android:fillColor="#7996A8"
+        android:pathData="M62,24 L82,8 L96,24 Z" />
+    <path
+        android:fillColor="#E8C24A"
+        android:pathData="M62,70 L80,88 L98,70 Z" />
+    <!-- Deep compressed silver-gold body -->
+    <path
+        android:fillColor="#B3C8D4"
+        android:pathData="M30,48 C44,18 92,14 128,28 C142,34 150,44 150,52 C144,64 126,74 98,76 C66,78 40,68 30,48 Z" />
+    <!-- Golden lower shimmer -->
+    <path
+        android:fillColor="#F6E299"
+        android:pathData="M48,58 C78,74 116,74 142,56 C126,72 86,78 48,58 Z" />
+    <!-- Classic black opercular spot -->
+    <path
+        android:fillColor="#1C262E"
+        android:pathData="M116,44 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#FFF2B0"
+        android:pathData="M134,42 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#111A21"
+        android:pathData="M135,42 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="96dp"
+    android:viewportWidth="160"
+    android:viewportHeight="96">
+    <!-- Ribbon-like continuous fin outline -->
+    <path
+        android:fillColor="#5B6E4A"
+        android:pathData="M10,54 Q32,34 56,50 T104,48 Q126,38 148,48 Q126,64 102,58 T52,62 Q28,68 10,54 Z" />
+    <!-- Serpentine body -->
+    <path
+        android:fillColor="#4A5D3B"
+        android:pathData="M12,54 Q34,40 58,52 T106,49 Q128,42 150,48 Q128,58 104,55 T54,58 Q30,62 12,54 Z" />
+    <!-- Golden-olive underbelly -->
+    <path
+        android:fillColor="#C6C47E"
+        android:pathData="M24,57 Q44,60 66,56 T112,54 Q130,55 144,50 Q126,59 102,57 T54,60 Q36,62 24,57 Z" />
+    <!-- Pectoral fin -->
+    <path
+        android:fillColor="#73875F"
+        android:pathData="M126,50 L116,60 L128,58 Z" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#F4DE76"
+        android:pathData="M138,46 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path
+        android:fillColor="#161D12"
+        android:pathData="M139,46 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+</vector>
