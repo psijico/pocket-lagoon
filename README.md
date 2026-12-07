@@ -2,6 +2,23 @@
 
 A cozy, short-session Android fishing game built with **Kotlin**, **Jetpack Compose (Material 3)**, **Room**, **Preferences DataStore**, and **Jetpack Glance**.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-dock.png" width="240" alt="Dock start menu"><br><sub>Dock: coins, rank, tackle box &amp; fishing spots</sub></td>
+    <td align="center"><img src="docs/screenshots/02-fishing-idle.png" width="240" alt="Fishing scene"><br><sub>2.5D water scene with patrolling fish shadows</sub></td>
+    <td align="center"><img src="docs/screenshots/03-drag-cast.png" width="240" alt="Drag-and-drop cast"><br><sub>Drag-and-drop cast with distance &amp; depth readout</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/04-waiting-for-bite.png" width="240" alt="Waiting for a bite"><br><sub>Bobber drifting, waiting for a bite</sub></td>
+    <td align="center"><img src="docs/screenshots/05-tackle-store.png" width="240" alt="Tackle Store"><br><sub>Tackle Store: baits, lures, rods &amp; widget themes</sub></td>
+    <td align="center"><img src="docs/screenshots/06-trophy-room.png" width="240" alt="Trophy Room"><br><sub>Trophy Room, PB Locker &amp; Species Dex</sub></td>
+  </tr>
+</table>
+
+<sub>Captured on a Pixel 7 Pro from `main` @ 9777384.</sub>
+
 ## Features
 - **6 Unlockable Florida/Southeast Biomes:** Freshwater Canal, Lily Pads & Swamp, Deep River Springs, Brackish Estuary & Mangroves, Grass Flats, and Offshore Reef & Pier.
 - **113 Native Species & 250 Color Morphs:** Biologically grounded color variations (`assets/species_catalog.json`) with verified binomial scientific names and field-guide descriptions.
