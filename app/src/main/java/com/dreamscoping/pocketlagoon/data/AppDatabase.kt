@@ -9,9 +9,9 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [FishCatchEntity::class],
-    version = 4,
-    exportSchema = false
+    entities = [FishCatchEntity::class, PlayerWalletEntity::class, SettlementLedgerEntity::class],
+    version = 5,
+    exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +43,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE fish_catches ADD COLUMN keepXpValue INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE fish_catches ADD COLUMN disposition TEXT NOT NULL DEFAULT 'LEGACY'")
+                // releaseXp was round(keepXp * 1.5); nearest inverse recovers the integer grant.
+                db.execSQL("UPDATE fish_catches SET keepXpValue = CAST((xpValue * 2.0 / 3.0) + 0.5 AS INTEGER), disposition = CASE WHEN isInLocker = 1 THEN 'LOCKER' ELSE 'LEGACY' END")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fish_catches_speciesId ON fish_catches(speciesId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fish_catches_isPinnedToWidget ON fish_catches(isPinnedToWidget)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fish_catches_isInLocker ON fish_catches(isInLocker)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS player_wallet (id INTEGER NOT NULL, coins INTEGER NOT NULL, anglerXp INTEGER NOT NULL, trophyTokens INTEGER NOT NULL, preferencesJson TEXT NOT NULL, PRIMARY KEY(id))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS settlement_ledger (operationId TEXT NOT NULL, catchId INTEGER NOT NULL, disposition TEXT NOT NULL, createdAtEpochMs INTEGER NOT NULL, PRIMARY KEY(operationId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_settlement_ledger_catchId ON settlement_ledger(catchId)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -50,8 +67,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "pocket_lagoon.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { INSTANCE = it }
             }

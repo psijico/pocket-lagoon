@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +32,8 @@ import com.dreamscoping.pocketlagoon.game.FishingViewModel
 import com.dreamscoping.pocketlagoon.game.HapticManager
 import com.dreamscoping.pocketlagoon.ui.fishing.FishingScreen
 import com.dreamscoping.pocketlagoon.ui.menu.HomeMenuScreen
+import com.dreamscoping.pocketlagoon.ui.patchnotes.PatchNotesDialog
+import com.dreamscoping.pocketlagoon.ui.patchnotes.PatchNotesStore
 import com.dreamscoping.pocketlagoon.ui.tackle.TackleShopScreen
 import com.dreamscoping.pocketlagoon.ui.trophy.TrophyLogScreen
 
@@ -53,6 +57,15 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
 
     val context = LocalContext.current
     val hapticManager = remember(context) { HapticManager(context) }
+
+    val patchNotesStore = remember(context) { PatchNotesStore(context) }
+    var unseenReleases by remember { mutableStateOf(patchNotesStore.unseenReleases()) }
+    if (unseenReleases.isNotEmpty()) {
+        PatchNotesDialog(releases = unseenReleases) {
+            patchNotesStore.markCurrentSeen()
+            unseenReleases = emptyList()
+        }
+    }
 
     LaunchedEffect(viewModel, hapticManager) {
         viewModel.hapticEvents.collect { cue ->

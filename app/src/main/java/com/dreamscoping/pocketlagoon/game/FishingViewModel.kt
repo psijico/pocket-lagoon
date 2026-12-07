@@ -3,6 +3,7 @@ package com.dreamscoping.pocketlagoon.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.dreamscoping.pocketlagoon.data.CatchDisposition
 import com.dreamscoping.pocketlagoon.data.CatchRepository
 import com.dreamscoping.pocketlagoon.data.FishCatchEntity
 import com.dreamscoping.pocketlagoon.data.GamePrefs
@@ -13,6 +14,7 @@ import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.data.WeightedSpawnEngine
 import com.dreamscoping.pocketlagoon.data.WidgetTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,9 +24,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -65,7 +69,11 @@ data class FishingUiState(
     val isFishSurging: Boolean = false,
     val isReelingHeld: Boolean = false,
     val activeFish: HookedFish? = null,
-    val pinOnKeepChecked: Boolean = true,
+    /** Gear/spot snapshot of the cast in progress; non-null from WAITING_FOR_BITE through CAUGHT_MODAL. */
+    val castSession: CastSession? = null,
+    /** True from the first Sell/Release/Keep tap until the catch is saved; the modal buttons must be disabled. */
+    val isResolvingCatch: Boolean = false,
+    val pinOnKeepChecked: Boolean = false,
     val pendingPinnedLockerClaim: PendingPinnedLockerClaim? = null,
     val statusMessage: String? = null,
     val prefs: GamePrefs = GamePrefs(),
@@ -91,13 +99,23 @@ data class FishingUiState(
     val equippedLure: LureItem
         get() = TackleCatalog.lureById(prefs.equippedLureId)
 
+    /** The tackle actually in the water: the cast's snapshot when fishing, otherwise what's equipped. */
+    val activeTackle: LureItem
+        get() = castSession?.lure ?: equippedLure
+
     val equippedTackleUsable: Boolean
         get() = prefs.isTackleUsable(equippedLure)
 }
 
+/**
+ * @param nanoClock monotonic clock used to measure simulation steps; tests running on virtual time
+ *   should pass `{ testScheduler.currentTime * 1_000_000 }`.
+ */
 class FishingViewModel(
     private val catchRepository: CatchRepository,
-    private val prefsRepository: GamePrefsRepository
+    private val prefsRepository: GamePrefsRepository,
+    private val nanoClock: () -> Long = System::nanoTime,
+    private val random: Random = Random.Default
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FishingUiState())
@@ -106,9 +124,32 @@ class FishingViewModel(
     private val _hapticEvents = MutableSharedFlow<HapticCue>(extraBufferCapacity = 24)
     val hapticEvents: SharedFlow<HapticCue> = _hapticEvents.asSharedFlow()
 
+    private val screenActive = MutableStateFlow(true)
+
     private var phaseJob: Job? = null
     private var statusClearJob: Job? = null
     private var lastSpawnedSpot: WaterBody? = null
+
+    /**
+     * Measures bounded, pause-aware simulation steps. Time spent while the Fish screen is inactive
+     * is skipped rather than caught up, and a single step never exceeds [MAX_STEP_SEC].
+     */
+    private inner class StepClock(private val tickMs: Long) {
+        private var lastNanos = nanoClock()
+
+        suspend fun next(): Float {
+            delay(tickMs)
+            if (!screenActive.value) {
+                screenActive.first { it }
+                lastNanos = nanoClock()
+                return 0f
+            }
+            val now = nanoClock()
+            val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, MAX_STEP_SEC)
+            lastNanos = now
+            return dt
+        }
+    }
 
     private fun emitHaptic(cue: HapticCue) {
         if (_uiState.value.prefs.vibrationsEnabled) {
@@ -123,6 +164,28 @@ class FishingViewModel(
                 _hapticEvents.tryEmit(HapticCue.UI_TAP)
             }
             postStatusMessage(if (enabled) "Vibrations ON" else "Vibrations OFF")
+        }
+    }
+
+    /**
+     * Call with `true` only while the Fish screen is visible and started. While inactive the shadow AI,
+     * bite window and reel fight are frozen, the reel hold is released, and casting/dragging is cancelled.
+     */
+    fun setFishingScreenActive(active: Boolean) {
+        if (screenActive.value == active) return
+        screenActive.value = active
+        if (active) return
+
+        val state = _uiState.value
+        if (state.phase == FishingPhase.CASTING) {
+            phaseJob?.cancel()
+            _uiState.update { it.copy(phase = FishingPhase.IDLE, castPower = 0f, castAngle = 0f) }
+        }
+        if (state.isDraggingBobber) {
+            onWaterDragCancel()
+        }
+        if (state.isReelingHeld) {
+            _uiState.update { it.copy(isReelingHeld = false) }
         }
     }
 
@@ -142,7 +205,8 @@ class FishingViewModel(
                         rod = TackleCatalog.rodById(prefs.equippedRodId),
                         lure = TackleCatalog.lureById(prefs.equippedLureId),
                         existingCatches = catches,
-                        desiredCount = 5
+                        desiredCount = 5,
+                        random = random
                     )
                 } else {
                     _uiState.value.activeShadows
@@ -158,12 +222,12 @@ class FishingViewModel(
             }
         }
 
-        // Underwater ActiveShadow patrol & inspect-and-nibble AI loop (~30 FPS)
+        // Underwater ActiveShadow patrol & inspect-and-nibble AI loop (~30 FPS, paused off-screen)
         viewModelScope.launch {
-            val tickMs = 33L
-            val dt = tickMs / 1000f
+            val clock = StepClock(SHADOW_TICK_MS)
             while (isActive) {
-                delay(tickMs)
+                val dt = clock.next()
+                if (dt <= 0f) continue
                 val state = _uiState.value
                 val decayedNibble = (state.nibbleDipIntensity - dt * 2.4f).coerceAtLeast(0f)
 
@@ -172,13 +236,15 @@ class FishingViewModel(
                     state.phase == FishingPhase.WAITING_FOR_BITE
                 ) {
                     val isWaiting = state.phase == FishingPhase.WAITING_FOR_BITE
+                    val tackle = state.activeTackle
                     val tick = WaterScene.tickShadows(
                         shadows = state.activeShadows,
                         dtSec = dt,
                         isCastWaiting = isWaiting,
                         bobberXNorm = state.bobberXNorm,
                         bobberYNorm = state.bobberYNorm,
-                        equippedTackle = state.equippedLure
+                        equippedTackle = tackle,
+                        random = random
                     )
 
                     val nextNibble = if (tick.nibblePulseEvent) 1f else decayedNibble
@@ -194,7 +260,6 @@ class FishingViewModel(
                     }
 
                     if (tick.rejectedShadow != null && isWaiting) {
-                        val tackle = state.equippedLure
                         val hint = if (tackle.isConsumable) {
                             "A shadow inspected your ${tackle.name} and swam away — try higher-tier bait!"
                         } else {
@@ -220,6 +285,15 @@ class FishingViewModel(
             }
         }
     }
+
+    private fun newCastSession(state: FishingUiState, castPower: Float, isButtonCast: Boolean) = CastSession(
+        id = UUID.randomUUID().toString(),
+        lure = state.equippedLure,
+        rod = state.equippedRod,
+        spot = state.prefs.activeSpot,
+        castPower = castPower,
+        isSkillCast = isButtonCast && castPower in FishingEngine.SWEET_SPOT
+    )
 
     fun onCastPressStart() {
         val state = _uiState.value
@@ -249,12 +323,11 @@ class FishingViewModel(
             )
         }
         phaseJob = viewModelScope.launch {
-            var elapsedMs = 0L
-            val tickMs = 16L
+            val clock = StepClock(CAST_TICK_MS)
+            var elapsedSec = 0f
             while (isActive && _uiState.value.phase == FishingPhase.CASTING) {
-                delay(tickMs)
-                elapsedMs += tickMs
-                val wave = (sin(elapsedMs / 365.0 - Math.PI / 2.0) + 1.0) / 2.0
+                elapsedSec += clock.next()
+                val wave = (sin(elapsedSec * 1000.0 / 365.0 - Math.PI / 2.0) + 1.0) / 2.0
                 _uiState.update { it.copy(castPower = wave.toFloat().coerceIn(0.05f, 1.0f)) }
             }
         }
@@ -334,11 +407,13 @@ class FishingViewModel(
 
         val dropX = current.dragTargetXNorm.coerceIn(0.08f, 0.92f)
         val dropY = current.dragTargetYNorm.coerceIn(FishingEngine.WATER_MIN_Y_NORM, FishingEngine.WATER_MAX_Y_NORM)
+        val session = newCastSession(current, current.castPower, isButtonCast = false)
 
         emitHaptic(HapticCue.CAST_RELEASE)
         _uiState.update {
             it.copy(
                 phase = FishingPhase.WAITING_FOR_BITE,
+                castSession = session,
                 isDraggingBobber = false,
                 bobberXNorm = dropX,
                 bobberYNorm = dropY,
@@ -364,8 +439,9 @@ class FishingViewModel(
         phaseJob?.cancel()
 
         val power = current.castPower.coerceIn(0.1f, 1.0f)
+        val session = newCastSession(current, power, isButtonCast = true)
         val landing = FishingEngine.computeCastLanding(
-            depthZone = current.equippedLure.depthZone,
+            depthZone = session.lure.depthZone,
             castPower = power,
             castAngle = current.castAngle
         )
@@ -374,6 +450,7 @@ class FishingViewModel(
         _uiState.update {
             it.copy(
                 phase = FishingPhase.WAITING_FOR_BITE,
+                castSession = session,
                 bobberXNorm = landing.xNorm,
                 bobberYNorm = landing.yNorm,
                 biteWindowProgress = 1f,
@@ -388,9 +465,7 @@ class FishingViewModel(
         if (phase != FishingPhase.CASTING && phase != FishingPhase.WAITING_FOR_BITE) return
         phaseJob?.cancel()
 
-        val wasWaiting = phase == FishingPhase.WAITING_FOR_BITE
-        val tackle = state.equippedLure
-        val spot = state.prefs.activeSpot
+        val session = state.castSession
 
         _uiState.update {
             it.copy(
@@ -400,37 +475,48 @@ class FishingViewModel(
                 isDraggingBobber = false,
                 activeFish = null,
                 engagedShadowId = null,
+                castSession = null,
                 activeShadows = WaterScene.resetAllToPatrolling(it.activeShadows)
             )
         }
 
         // Rare cover snag check when retrieving an artificial lure
-        if (wasWaiting && WeightedSpawnEngine.rollCoverSnag(tackle, spot)) {
-            handleArtificialLureBreakOff(tackle, "Snagged in cover! Line snapped")
+        if (phase == FishingPhase.WAITING_FOR_BITE && session != null &&
+            WeightedSpawnEngine.rollCoverSnag(session.lure, session.spot, random)
+        ) {
+            handleArtificialLureBreakOff(session.lure, "Snagged in cover! Line snapped")
         }
     }
 
     private fun startBiteWindow(shadow: ActiveShadow) {
         phaseJob?.cancel()
+        val state = _uiState.value
+        val session = state.castSession ?: newCastSession(state, state.castPower, isButtonCast = false)
+        // Re-settle discovery/PB against the catches recorded since this shadow spawned.
+        val settled = FishingEngine.settleForCast(shadow.hookedFish, session, state.catches)
+        val pinByDefault = state.catches.none { it.isPinnedToWidget } ||
+            settled.isFirstDiscovery ||
+            settled.isNewPersonalBest
+
         emitHaptic(HapticCue.FISH_BITE)
         _uiState.update {
             it.copy(
                 phase = FishingPhase.BITING,
-                activeFish = shadow.hookedFish,
+                castSession = session,
+                activeFish = settled,
                 engagedShadowId = shadow.id,
                 biteWindowProgress = 1f,
-                pinOnKeepChecked = true
+                pinOnKeepChecked = pinByDefault
             )
         }
 
         phaseJob = viewModelScope.launch {
-            val totalWindowMs = 1950L
-            val tickMs = 25L
-            var elapsed = 0L
-            while (isActive && elapsed < totalWindowMs && _uiState.value.phase == FishingPhase.BITING) {
-                delay(tickMs)
-                elapsed += tickMs
-                val remaining = (1f - elapsed.toFloat() / totalWindowMs).coerceIn(0f, 1f)
+            val totalSec = FishingEngine.biteWindowMs(session) / 1000f
+            val clock = StepClock(BITE_TICK_MS)
+            var elapsedSec = 0f
+            while (isActive && elapsedSec < totalSec && _uiState.value.phase == FishingPhase.BITING) {
+                elapsedSec += clock.next()
+                val remaining = (1f - elapsedSec / totalSec).coerceIn(0f, 1f)
                 _uiState.update { it.copy(biteWindowProgress = remaining) }
             }
             if (_uiState.value.phase == FishingPhase.BITING) {
@@ -441,8 +527,8 @@ class FishingViewModel(
 
     private fun handleMissedStrike() {
         val state = _uiState.value
-        val tackle = state.equippedLure
-        val spot = state.prefs.activeSpot
+        val tackle = state.activeTackle
+        val spot = state.castSession?.spot ?: state.prefs.activeSpot
         val missedId = state.engagedShadowId
 
         emitHaptic(HapticCue.LINE_SNAP_OR_MISS)
@@ -458,7 +544,7 @@ class FishingViewModel(
                 }
                 postStatusMessage("Missed the strike! Used 1 ${tackle.name}.$suffix")
             }
-        } else if (WeightedSpawnEngine.rollCoverSnag(tackle, spot)) {
+        } else if (WeightedSpawnEngine.rollCoverSnag(tackle, spot, random)) {
             handleArtificialLureBreakOff(tackle, "Snagged on missed strike! Line snapped")
         } else {
             postStatusMessage("It nibbled and slipped away! Cast again.")
@@ -470,43 +556,43 @@ class FishingViewModel(
         if (current.phase != FishingPhase.BITING || current.activeFish == null) return
         phaseJob?.cancel()
         emitHaptic(HapticCue.HOOK_SET)
-        startReelingMiniGame(current.activeFish)
+        startReelingMiniGame(current.activeFish, current.castSession?.rod ?: current.equippedRod)
     }
 
     fun onReelHoldChanged(held: Boolean) {
         if (_uiState.value.phase != FishingPhase.REELING) return
-        _uiState.update { it.copy(isReelingHeld = held) }
+        _uiState.update { it.copy(isReelingHeld = held && screenActive.value) }
     }
 
     fun onTogglePinOnKeep(checked: Boolean) {
         _uiState.update { it.copy(pinOnKeepChecked = checked) }
     }
 
-    private fun startReelingMiniGame(fish: HookedFish) {
-        val initialProfile = FishingEngine.computeReelingProfile(fish, _uiState.value.equippedRod)
+    private fun startReelingMiniGame(fish: HookedFish, rod: RodItem) {
+        // Computed once from the cast's rod: swapping rods mid-fight can't change this fight.
+        val profile = FishingEngine.computeReelingProfile(fish, rod)
         _uiState.update {
             it.copy(
                 phase = FishingPhase.REELING,
-                lineTension = initialProfile.startingTension,
-                catchProgress = initialProfile.startingProgress,
+                lineTension = profile.startingTension,
+                catchProgress = profile.startingProgress,
                 isFishSurging = false,
                 isReelingHeld = false
             )
         }
 
         phaseJob = viewModelScope.launch {
-            val tickMs = 33L
-            val dt = tickMs / 1000f
-            var surgeTimerSec = initialProfile.initialCalmMinSec +
-                Random.nextFloat() * (initialProfile.initialCalmMaxSec - initialProfile.initialCalmMinSec)
+            val clock = StepClock(REEL_TICK_MS)
+            var surgeTimerSec = profile.initialCalmMinSec +
+                random.nextFloat() * (profile.initialCalmMaxSec - profile.initialCalmMinSec)
             var surging = false
             var reelTickAccumSec = 0f
             var warningAccumSec = 0f
 
             while (isActive && _uiState.value.phase == FishingPhase.REELING) {
-                delay(tickMs)
+                val dt = clock.next()
+                if (dt <= 0f) continue
                 val current = _uiState.value
-                val profile = FishingEngine.computeReelingProfile(fish, current.equippedRod)
 
                 surgeTimerSec -= dt
                 if (surgeTimerSec <= 0f) {
@@ -594,9 +680,10 @@ class FishingViewModel(
 
                     nextProgress <= 0.0f -> {
                         emitHaptic(HapticCue.LINE_SNAP_OR_MISS)
+                        val tackle = current.activeTackle
                         replaceShadowAndReset(current.engagedShadowId)
-                        if (current.equippedLure.isConsumable) {
-                            prefsRepository.consumeNaturalBait(current.equippedLure.id)
+                        if (tackle.isConsumable) {
+                            prefsRepository.consumeNaturalBait(tackle.id)
                         }
                         postStatusMessage("The fish shook the hook loose!")
                         return@launch
@@ -617,7 +704,7 @@ class FishingViewModel(
     }
 
     private fun handleTensionSnap(state: FishingUiState) {
-        val tackle = state.equippedLure
+        val tackle = state.activeTackle
         replaceShadowAndReset(state.engagedShadowId)
 
         if (tackle.isConsumable) {
@@ -625,7 +712,7 @@ class FishingViewModel(
                 prefsRepository.consumeNaturalBait(tackle.id)
             }
             postStatusMessage("Line snapped! Ease off when the fish surges.")
-        } else if (WeightedSpawnEngine.rollTensionBreakOff(tackle)) {
+        } else if (WeightedSpawnEngine.rollTensionBreakOff(tackle, random)) {
             handleArtificialLureBreakOff(tackle, "Line snapped under tension")
         } else {
             postStatusMessage("Line snapped! Your ${tackle.name} held on — ease off on surges.")
@@ -660,7 +747,8 @@ class FishingViewModel(
                     rod = state.equippedRod,
                     lure = state.equippedLure,
                     existingCatches = state.catches,
-                    preferredDepthZone = removedZone
+                    preferredDepthZone = removedZone,
+                    random = random
                 )
             } else {
                 remaining
@@ -676,217 +764,193 @@ class FishingViewModel(
                 isReelingHeld = false,
                 activeFish = null,
                 engagedShadowId = null,
+                castSession = null,
+                isResolvingCatch = false,
                 activeShadows = WaterScene.resetAllToPatrolling(replenished)
             )
         }
     }
 
-    private suspend fun consumeBaitIfApplicable(tackle: LureItem) {
-        if (tackle.isConsumable) {
-            prefsRepository.consumeNaturalBait(tackle.id)
-        }
-    }
-
     /** Action 1 on CAUGHT_MODAL: Sell immediately for Coins (+ base catch XP). */
-    fun sellCatch() {
-        val state = _uiState.value
-        val fish = state.activeFish ?: return
-        val shouldPin = state.pinOnKeepChecked
-        val tackleUsed = state.equippedLure
-        val shadowId = state.engagedShadowId
-        val oldRank = state.prefs.anglerRank
-        val newRank = GamePrefs.computeAnglerRank(state.prefs.anglerXp + fish.keepXp)
-
-        viewModelScope.launch {
-            val entity = fish.toEntity(
-                caughtAtEpochMs = System.currentTimeMillis(),
-                isPinned = shouldPin,
-                isInLocker = false
-            )
-            if (shouldPin) {
-                catchRepository.recordAndPinCatch(entity)
-            } else {
-                catchRepository.recordCatch(entity)
-            }
-            prefsRepository.awardKeepAndSellRewards(
-                coinsDelta = fish.sellCoins,
-                xpDelta = fish.keepXp
-            )
-            consumeBaitIfApplicable(tackleUsed)
-            replaceShadowAndReset(shadowId)
-
-            val pinSuffix = if (shouldPin) " & displayed in Tank" else ""
-            val rankSuffix = buildRankUpSuffix(oldRank, newRank)
-            postStatusMessage("Sold ${fish.species.commonName}$pinSuffix! +${fish.sellCoins}c, +${fish.keepXp} XP$rankSuffix")
-        }
-    }
+    fun sellCatch() = resolveCatch(CatchDisposition.SOLD)
 
     /** Action 2 on CAUGHT_MODAL: Release immediately for bonus XP & Trophy Tokens. */
-    fun catchAndRelease() {
+    fun catchAndRelease() = resolveCatch(CatchDisposition.RELEASED)
+
+    /** Action 3 on CAUGHT_MODAL: Stash in PB Locker with stored values, no payout yet. */
+    fun keepInLocker() = resolveCatch(CatchDisposition.LOCKER)
+
+    private fun resolveCatch(disposition: CatchDisposition) {
         val state = _uiState.value
+        if (state.phase != FishingPhase.CAUGHT_MODAL || state.isResolvingCatch) return
         val fish = state.activeFish ?: return
+        val session = state.castSession ?: return
         val shouldPin = state.pinOnKeepChecked
-        val tackleUsed = state.equippedLure
         val shadowId = state.engagedShadowId
-        val oldRank = state.prefs.anglerRank
-        val newRank = GamePrefs.computeAnglerRank(state.prefs.anglerXp + fish.releaseXp)
+        val xpBefore = state.prefs.anglerXp
+
+        // Lock synchronously so a second tap in the same frame is ignored.
+        _uiState.update { it.copy(isResolvingCatch = true) }
 
         viewModelScope.launch {
-            val entity = fish.toEntity(
-                caughtAtEpochMs = System.currentTimeMillis(),
-                isPinned = shouldPin,
-                isInLocker = false
-            )
-            if (shouldPin) {
-                catchRepository.recordAndPinCatch(entity)
-            } else {
-                catchRepository.recordCatch(entity)
+            // One atomic transaction: catch row + pin + wallet payout + bait debit + ledger entry.
+            // The cast id makes a retry after a lost result a no-op instead of a second payout.
+            val committed = try {
+                catchRepository.settleCatch(
+                    operationId = session.id,
+                    entity = fish.toEntity(
+                        caughtAtEpochMs = System.currentTimeMillis(),
+                        isPinned = shouldPin,
+                        isInLocker = disposition == CatchDisposition.LOCKER
+                    ),
+                    disposition = disposition,
+                    baitId = session.lure.id.takeIf { session.lure.isConsumable }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isResolvingCatch = false) }
+                postStatusMessage("Couldn't save your ${fish.species.commonName} — try again.")
+                return@launch
             }
-            prefsRepository.awardCatchAndReleaseRewards(
-                tokensDelta = fish.releaseTrophyTokens,
-                xpDelta = fish.releaseXp
-            )
-            consumeBaitIfApplicable(tackleUsed)
             replaceShadowAndReset(shadowId)
+            postStatusMessage(
+                if (committed) {
+                    catchResolvedMessage(fish, disposition, shouldPin, xpBefore)
+                } else {
+                    "${fish.species.commonName} was already saved."
+                }
+            )
+        }
+    }
 
+    private fun catchResolvedMessage(
+        fish: HookedFish,
+        disposition: CatchDisposition,
+        pinned: Boolean,
+        xpBefore: Int
+    ): String = when (disposition) {
+        CatchDisposition.SOLD -> {
+            val pinSuffix = if (pinned) " & displayed in Tank" else ""
+            val rankSuffix = buildRankUpSuffix(
+                GamePrefs.computeAnglerRank(xpBefore),
+                GamePrefs.computeAnglerRank(xpBefore + fish.keepXp)
+            )
+            "Sold ${fish.species.commonName}$pinSuffix! +${fish.sellCoins}c, +${fish.keepXp} XP$rankSuffix"
+        }
+
+        CatchDisposition.RELEASED -> {
             val tokenPart = if (fish.releaseTrophyTokens > 0) {
                 ", +${fish.releaseTrophyTokens} Trophy Token${if (fish.releaseTrophyTokens == 1) "" else "s"}"
             } else {
                 ""
             }
-            val pinSuffix = if (shouldPin) " & pinned to Home Tank" else ""
-            val rankSuffix = buildRankUpSuffix(oldRank, newRank)
-            postStatusMessage("Released ${fish.species.commonName}$pinSuffix! +${fish.releaseXp} XP$tokenPart$rankSuffix")
+            val pinSuffix = if (pinned) " & pinned to Home Tank" else ""
+            val rankSuffix = buildRankUpSuffix(
+                GamePrefs.computeAnglerRank(xpBefore),
+                GamePrefs.computeAnglerRank(xpBefore + fish.releaseXp)
+            )
+            "Released ${fish.species.commonName}$pinSuffix! +${fish.releaseXp} XP$tokenPart$rankSuffix"
+        }
+
+        CatchDisposition.LOCKER, CatchDisposition.LEGACY -> {
+            val pinSuffix = if (pinned) " & displayed in Tank" else ""
+            "Stashed ${fish.species.commonName} in PB Locker$pinSuffix (claim Coins or XP/Tokens anytime!)"
         }
     }
 
-    /** Action 3 on CAUGHT_MODAL: Stash in PB Locker with stored values, no payout yet. */
-    fun keepInLocker() {
-        val state = _uiState.value
-        val fish = state.activeFish ?: return
-        val shouldPin = state.pinOnKeepChecked
-        val tackleUsed = state.equippedLure
-        val shadowId = state.engagedShadowId
+    fun requestCashInFromLocker(catchEntity: FishCatchEntity) =
+        requestLockerClaim(catchEntity, LockerClaimMode.CASH_IN_COINS)
 
-        viewModelScope.launch {
-            val entity = fish.toEntity(
-                caughtAtEpochMs = System.currentTimeMillis(),
-                isPinned = shouldPin,
-                isInLocker = true
-            )
-            if (shouldPin) {
-                catchRepository.recordAndPinCatch(entity)
-            } else {
-                catchRepository.recordCatch(entity)
-            }
-            consumeBaitIfApplicable(tackleUsed)
-            replaceShadowAndReset(shadowId)
+    fun requestReleaseFromLocker(catchEntity: FishCatchEntity) =
+        requestLockerClaim(catchEntity, LockerClaimMode.RELEASE_XP_TOKENS)
 
-            val pinSuffix = if (shouldPin) " & displayed in Tank" else ""
-            postStatusMessage(
-                "Stashed ${fish.species.commonName} in PB Locker$pinSuffix (claim Coins or XP/Tokens anytime!)"
-            )
-        }
-    }
-
-    fun requestCashInFromLocker(catchEntity: FishCatchEntity) {
+    private fun requestLockerClaim(catchEntity: FishCatchEntity, mode: LockerClaimMode) {
         if (!catchEntity.isInLocker) return
         if (catchEntity.isPinnedToWidget) {
             _uiState.update {
-                it.copy(
-                    pendingPinnedLockerClaim = PendingPinnedLockerClaim(
-                        targetCatch = catchEntity,
-                        mode = LockerClaimMode.CASH_IN_COINS
-                    )
-                )
+                it.copy(pendingPinnedLockerClaim = PendingPinnedLockerClaim(targetCatch = catchEntity, mode = mode))
             }
         } else {
-            executeUnpinnedLockerClaim(catchEntity, LockerClaimMode.CASH_IN_COINS)
-        }
-    }
-
-    fun requestReleaseFromLocker(catchEntity: FishCatchEntity) {
-        if (!catchEntity.isInLocker) return
-        if (catchEntity.isPinnedToWidget) {
-            _uiState.update {
-                it.copy(
-                    pendingPinnedLockerClaim = PendingPinnedLockerClaim(
-                        targetCatch = catchEntity,
-                        mode = LockerClaimMode.RELEASE_XP_TOKENS
-                    )
-                )
-            }
-        } else {
-            executeUnpinnedLockerClaim(catchEntity, LockerClaimMode.RELEASE_XP_TOKENS)
+            executeLockerClaim(catchEntity, mode, replacementPinCatchId = null, resolvePin = false)
         }
     }
 
     fun confirmPinnedLockerClaim(replacementPinCatchId: Long?) {
         val pending = _uiState.value.pendingPinnedLockerClaim ?: return
-        val target = pending.targetCatch
-        val mode = pending.mode
-        val oldRank = _uiState.value.prefs.anglerRank
-
-        viewModelScope.launch {
-            catchRepository.clearLockerAndResolvePin(
-                catchId = target.id,
-                replacementPinId = replacementPinCatchId
-            )
-            awardLockerPayout(
-                target,
-                mode,
-                oldRank,
-                widgetNote = if (replacementPinCatchId != null) " • Tank updated" else " • Tank pin cleared"
-            )
-            _uiState.update { it.copy(pendingPinnedLockerClaim = null) }
-        }
+        _uiState.update { it.copy(pendingPinnedLockerClaim = null) }
+        executeLockerClaim(pending.targetCatch, pending.mode, replacementPinCatchId, resolvePin = true)
     }
 
     fun dismissPinnedLockerClaim() {
         _uiState.update { it.copy(pendingPinnedLockerClaim = null) }
     }
 
-    private fun executeUnpinnedLockerClaim(target: FishCatchEntity, mode: LockerClaimMode) {
-        val oldRank = _uiState.value.prefs.anglerRank
+    private fun executeLockerClaim(
+        target: FishCatchEntity,
+        mode: LockerClaimMode,
+        replacementPinCatchId: Long?,
+        resolvePin: Boolean
+    ) {
+        val xpBefore = _uiState.value.prefs.anglerXp
+        val disposition = when (mode) {
+            LockerClaimMode.CASH_IN_COINS -> CatchDisposition.SOLD
+            LockerClaimMode.RELEASE_XP_TOKENS -> CatchDisposition.RELEASED
+        }
+
         viewModelScope.launch {
-            catchRepository.clearLockerFlag(target.id)
-            awardLockerPayout(target, mode, oldRank, widgetNote = "")
+            // The repository claims and pays in one transaction and only reports true for the call
+            // that actually cleared the locker flag, so repeat taps can't pay twice.
+            val won = try {
+                catchRepository.claimFromLocker(
+                    catchId = target.id,
+                    disposition = disposition,
+                    replacementPinId = replacementPinCatchId,
+                    resolvePin = resolvePin
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postStatusMessage("Couldn't claim ${target.commonName} from the Locker — try again.")
+                return@launch
+            }
+            if (!won) {
+                postStatusMessage("${target.commonName} was already claimed from the Locker.")
+                return@launch
+            }
+            val widgetNote = when {
+                !resolvePin -> ""
+                replacementPinCatchId != null -> " • Tank updated"
+                else -> " • Tank pin cleared"
+            }
+            postStatusMessage(lockerClaimMessage(target, mode, xpBefore) + widgetNote)
         }
     }
 
-    private suspend fun awardLockerPayout(
-        target: FishCatchEntity,
-        mode: LockerClaimMode,
-        oldRank: Int,
-        widgetNote: String
-    ) {
+    private fun lockerClaimMessage(target: FishCatchEntity, mode: LockerClaimMode, xpBefore: Int): String =
         when (mode) {
             LockerClaimMode.CASH_IN_COINS -> {
-                prefsRepository.awardKeepAndSellRewards(
-                    coinsDelta = target.coinValue,
-                    xpDelta = 0
+                val xpPart = if (target.keepXpValue > 0) ", +${target.keepXpValue} XP" else ""
+                val rankSuffix = buildRankUpSuffix(
+                    GamePrefs.computeAnglerRank(xpBefore),
+                    GamePrefs.computeAnglerRank(xpBefore + target.keepXpValue)
                 )
-                postStatusMessage("Cashed in ${target.commonName} from Locker! +${target.coinValue}c$widgetNote")
+                "Cashed in ${target.commonName} from Locker! +${target.coinValue}c$xpPart$rankSuffix"
             }
 
             LockerClaimMode.RELEASE_XP_TOKENS -> {
-                val newRank = GamePrefs.computeAnglerRank(_uiState.value.prefs.anglerXp + target.xpValue)
-                prefsRepository.awardCatchAndReleaseRewards(
-                    tokensDelta = target.tokenValue,
-                    xpDelta = target.xpValue
-                )
                 val tokenPart = if (target.tokenValue > 0) {
                     ", +${target.tokenValue} Trophy Token${if (target.tokenValue == 1) "" else "s"}"
                 } else {
                     ""
                 }
-                val rankSuffix = buildRankUpSuffix(oldRank, newRank)
-                postStatusMessage(
-                    "Released ${target.commonName} from Locker! +${target.xpValue} XP$tokenPart$rankSuffix$widgetNote"
+                val rankSuffix = buildRankUpSuffix(
+                    GamePrefs.computeAnglerRank(xpBefore),
+                    GamePrefs.computeAnglerRank(xpBefore + target.xpValue)
                 )
+                "Released ${target.commonName} from Locker! +${target.xpValue} XP$tokenPart$rankSuffix"
             }
         }
-    }
 
     private fun buildRankUpSuffix(oldRank: Int, newRank: Int): String {
         if (newRank <= oldRank) return ""
@@ -925,7 +989,8 @@ class FishingViewModel(
                     isFishSurging = false,
                     isReelingHeld = false,
                     activeFish = null,
-                    engagedShadowId = null
+                    engagedShadowId = null,
+                    castSession = null
                 )
             }
         }
@@ -1069,5 +1134,13 @@ class FishingViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return FishingViewModel(catchRepository, prefsRepository) as T
         }
+    }
+
+    private companion object {
+        const val SHADOW_TICK_MS = 33L
+        const val CAST_TICK_MS = 16L
+        const val BITE_TICK_MS = 25L
+        const val REEL_TICK_MS = 33L
+        const val MAX_STEP_SEC = 0.05f
     }
 }

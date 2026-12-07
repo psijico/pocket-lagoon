@@ -12,11 +12,27 @@ import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.data.WeightedSpawnEngine
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.random.Random
 
 data class CastLanding(
     val xNorm: Float,
     val yNorm: Float
+)
+
+/**
+ * Immutable snapshot of the gear and spot a cast was made with. Everything that resolves the cast
+ * (fight profile, bait consumption, snag/break-off rolls, rewards, persisted lureId) reads from here,
+ * so Store purchases or equip changes mid-fight only affect the *next* cast.
+ */
+data class CastSession(
+    val id: String,
+    val lure: LureItem,
+    val rod: RodItem,
+    val spot: WaterBody,
+    val castPower: Float,
+    /** True only for hold-and-release button casts landed in [FishingEngine.SWEET_SPOT]. */
+    val isSkillCast: Boolean
 )
 
 data class ReelingProfile(
@@ -74,17 +90,30 @@ data class HookedFish(
         isInLocker = isInLocker,
         coinValue = sellCoins,
         xpValue = releaseXp,
-        tokenValue = releaseTrophyTokens
+        tokenValue = releaseTrophyTokens,
+        keepXpValue = keepXp
     )
 }
 
 object FishingEngine {
 
+    /** Button-cast power range that counts as a skill cast (longer bite window). */
+    val SWEET_SPOT = 0.65f..0.95f
+
+    const val BASE_BITE_WINDOW_MS = 1950L
+    const val SKILL_CAST_BITE_WINDOW_BONUS = 1.25f
+
+    fun biteWindowMs(session: CastSession?): Long =
+        if (session?.isSkillCast == true) {
+            (BASE_BITE_WINDOW_MS * SKILL_CAST_BITE_WINDOW_BONUS).roundToLong()
+        } else {
+            BASE_BITE_WINDOW_MS
+        }
+
     fun rollHookedFish(
         spot: WaterBody,
         rod: RodItem,
         lure: LureItem,
-        castPower: Float,
         previousCatchCountForSpecies: (String) -> Int = { 0 },
         previousBestWeightForSpecies: (String) -> Int? = { null },
         random: Random = Random.Default
@@ -100,7 +129,6 @@ object FishingEngine {
             chosen = chosen,
             spot = spot,
             lure = lure,
-            castPower = castPower,
             previousCatchCountForSpecies = previousCatchCountForSpecies,
             previousBestWeightForSpecies = previousBestWeightForSpecies,
             random = random
@@ -111,7 +139,6 @@ object FishingEngine {
         chosen: SpeciesDef,
         spot: WaterBody,
         lure: LureItem,
-        castPower: Float,
         previousCatchCountForSpecies: (String) -> Int = { 0 },
         previousBestWeightForSpecies: (String) -> Int? = { null },
         random: Random = Random.Default
@@ -122,9 +149,9 @@ object FishingEngine {
             random = random
         )
 
-        // Sweet-spot casts (0.65..0.95) nudge fish size upward slightly
-        val sweetSpotNudge = if (castPower in 0.65f..0.95f) 0.14f else 0f
-        val sizeFraction = (random.nextFloat() * 0.88f + sweetSpotNudge).coerceIn(0.05f, 1.0f)
+        // Size is fixed when the fish is spawned (it is already visible as a silhouette), so cast
+        // skill does not influence it. Range matches the old always-nudged distribution (0.12..1.0).
+        val sizeFraction = (0.12f + random.nextFloat() * 0.88f).coerceIn(0.05f, 1.0f)
 
         val weightOz = (chosen.minWeightOz + (chosen.maxWeightOz - chosen.minWeightOz) * sizeFraction)
             .roundToInt()
@@ -141,36 +168,62 @@ object FishingEngine {
             .roundToInt()
             .coerceAtLeast(10)
 
-        val prevCount = previousCatchCountForSpecies(chosen.id)
-        val prevBest = previousBestWeightForSpecies(chosen.id)
-        val isFirstDiscovery = prevCount == 0
-        val isNewPersonalBest = !isFirstDiscovery && prevBest != null && weightOz > prevBest
-
-        val xpMultiplier = if (isFirstDiscovery || isNewPersonalBest) 2 else 1
-        val keepXp = chosen.baseXpValue * xpMultiplier
-        val releaseXp = (keepXp * 1.5f).roundToInt()
-        val releaseTokens = chosen.baseTokenValue
-
-        return HookedFish(
+        val unsettled = HookedFish(
             species = chosen,
             variant = variant,
             rarity = chosen.rarity,
             weightOz = weightOz,
             lengthTenthsIn = lengthTenthsIn,
             sellCoins = sellCoins,
-            keepXp = keepXp,
-            releaseXp = releaseXp,
-            releaseTrophyTokens = releaseTokens,
-            isFirstDiscovery = isFirstDiscovery,
-            isNewPersonalBest = isNewPersonalBest,
+            keepXp = 0,
+            releaseXp = 0,
+            releaseTrophyTokens = chosen.baseTokenValue,
+            isFirstDiscovery = false,
+            isNewPersonalBest = false,
             waterBody = spot,
             lureId = lure.id
         )
+        return settleProgress(
+            fish = unsettled,
+            previousCatchCount = previousCatchCountForSpecies(chosen.id),
+            previousBestWeightOz = previousBestWeightForSpecies(chosen.id)
+        )
     }
 
-    fun computeBiteWaitMs(lure: LureItem, random: Random = Random.Default): Long {
-        val baseMs = random.nextLong(2100L, 4200L)
-        return (baseMs / lure.biteSpeedMultiplier).toLong().coerceIn(1400L, 4200L)
+    /**
+     * Recomputes first-discovery / personal-best flags and the XP they drive from catch history.
+     * Called again at hook-set so a fish spawned before an earlier catch of the same species
+     * doesn't keep a stale 2x bonus.
+     */
+    fun settleProgress(
+        fish: HookedFish,
+        previousCatchCount: Int,
+        previousBestWeightOz: Int?
+    ): HookedFish {
+        val isFirstDiscovery = previousCatchCount == 0
+        val isNewPersonalBest = !isFirstDiscovery && previousBestWeightOz != null && fish.weightOz > previousBestWeightOz
+        val xpMultiplier = if (isFirstDiscovery || isNewPersonalBest) 2 else 1
+        val keepXp = fish.species.baseXpValue * xpMultiplier
+        return fish.copy(
+            keepXp = keepXp,
+            releaseXp = (keepXp * 1.5f).roundToInt(),
+            isFirstDiscovery = isFirstDiscovery,
+            isNewPersonalBest = isNewPersonalBest
+        )
+    }
+
+    /** Finalizes a spawned fish for the cast that hooked it: authoritative history + cast gear/spot. */
+    fun settleForCast(
+        fish: HookedFish,
+        session: CastSession,
+        history: List<FishCatchEntity>
+    ): HookedFish {
+        val sameSpecies = history.filter { it.speciesId == fish.species.id }
+        return settleProgress(
+            fish = fish,
+            previousCatchCount = sameSpecies.size,
+            previousBestWeightOz = sameSpecies.maxOfOrNull { it.weightOz }
+        ).copy(waterBody = session.spot, lureId = session.lure.id)
     }
 
     const val WATER_MIN_Y_NORM = 0.08f

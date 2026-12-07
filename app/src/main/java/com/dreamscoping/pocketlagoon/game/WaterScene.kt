@@ -115,11 +115,11 @@ object WaterScene {
             rodLuckLevel = rod.rodLuckLevel,
             random = random
         )
+        // Discovery/PB flags here are provisional; FishingEngine.settleForCast recomputes them at hook-set.
         val hooked = FishingEngine.buildHookedFish(
             chosen = chosen,
             spot = biome,
             lure = lure,
-            castPower = 0.75f,
             previousCatchCountForSpecies = { id -> existingCatches.count { it.speciesId == id } },
             previousBestWeightForSpecies = { id ->
                 existingCatches.filter { it.speciesId == id }.maxOfOrNull { it.weightOz }
@@ -145,6 +145,9 @@ object WaterScene {
         )
     }
 
+    /** Scales inspect/nibble timers: faster-biting tackle (higher biteSpeedMultiplier) commits sooner. */
+    fun tackleTimerScale(tackle: LureItem): Float = 1f / tackle.biteSpeedMultiplier.coerceAtLeast(0.5f)
+
     fun resetAllToPatrolling(shadows: List<ActiveShadow>): List<ActiveShadow> =
         shadows.map { s ->
             s.copy(
@@ -166,6 +169,7 @@ object WaterScene {
     ): WaterSceneTickResult {
         if (shadows.isEmpty()) return WaterSceneTickResult(shadows)
 
+        val timerScale = tackleTimerScale(equippedTackle)
         var nibblePulse = false
         var bitingShadow: ActiveShadow? = null
         var rejectedShadow: ActiveShadow? = null
@@ -235,7 +239,7 @@ object WaterScene {
                     val dy = bobberYNorm - current.yNorm
                     val dist = hypot(dx, dy)
                     if (dist <= 0.055f) {
-                        val inspectDuration = (0.72f + random.nextFloat() * 0.40f) * equippedTackle.inspectTimeMultiplier
+                        val inspectDuration = (0.72f + random.nextFloat() * 0.40f) * timerScale
                         current.copy(
                             behavior = ShadowBehavior.INSPECTING,
                             facingRight = dx >= 0f,
@@ -266,7 +270,7 @@ object WaterScene {
                                 behavior = ShadowBehavior.NIBBLING,
                                 nibbleCount = 0,
                                 targetNibbles = nibbles,
-                                stateTimerSec = 0.48f * equippedTackle.inspectTimeMultiplier,
+                                stateTimerSec = 0.48f * timerScale,
                                 showQuestionMark = false
                             )
                         } else {
@@ -300,7 +304,7 @@ object WaterScene {
                         } else {
                             current.copy(
                                 nibbleCount = nextNibbles,
-                                stateTimerSec = (0.62f + random.nextFloat() * 0.30f) * equippedTackle.inspectTimeMultiplier
+                                stateTimerSec = (0.62f + random.nextFloat() * 0.30f) * timerScale
                             )
                         }
                     } else {

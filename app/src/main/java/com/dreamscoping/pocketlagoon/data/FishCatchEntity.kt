@@ -1,9 +1,11 @@
 package com.dreamscoping.pocketlagoon.data
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "fish_catches")
+@Entity(tableName = "fish_catches", indices = [Index("speciesId"), Index("isPinnedToWidget"), Index("isInLocker")])
 data class FishCatchEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
@@ -22,5 +24,7 @@ data class FishCatchEntity(
     val isInLocker: Boolean = false,
     val coinValue: Int = 0,
     val xpValue: Int = 0,
-    val tokenValue: Int = 0
+    val tokenValue: Int = 0,
+    @ColumnInfo(defaultValue = "0") val keepXpValue: Int = 0,
+    @ColumnInfo(defaultValue = "'LEGACY'") val disposition: String = "LEGACY"
 )

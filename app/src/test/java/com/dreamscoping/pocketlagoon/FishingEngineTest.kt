@@ -152,7 +152,6 @@ class FishingEngineTest {
             spot = WaterBody.BRACKISH_ESTUARY,
             rod = rod,
             lure = lure,
-            castPower = 0.85f,
             previousCatchCountForSpecies = { 0 },
             random = rng
         )
@@ -290,7 +289,6 @@ class FishingEngineTest {
             chosen = bluegill,
             spot = WaterBody.FRESHWATER_CANAL,
             lure = worms,
-            castPower = 0.7f,
             random = Random(11)
         )
 
@@ -451,7 +449,6 @@ class FishingEngineTest {
             chosen = bluegill,
             spot = WaterBody.FRESHWATER_CANAL,
             lure = worms,
-            castPower = 0.5f,
             random = Random(3)
         ).copy(weightOz = 6)
 
@@ -459,7 +456,6 @@ class FishingEngineTest {
             chosen = tarpon,
             spot = WaterBody.OFFSHORE_REEF_PIER,
             lure = TackleCatalog.lureById("bucktail_jig"),
-            castPower = 0.85f,
             random = Random(3)
         ).copy(weightOz = 960)
 

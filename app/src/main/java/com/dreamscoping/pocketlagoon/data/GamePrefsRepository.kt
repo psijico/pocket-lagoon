@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -15,6 +14,13 @@ import com.dreamscoping.pocketlagoon.widget.TrophyWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.room.withTransaction
+import androidx.datastore.preferences.core.MutablePreferences
+import kotlinx.coroutines.CancellationException
+import android.util.Log
 
 private val Context.gamePrefsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "pocket_lagoon_prefs"
@@ -139,18 +145,64 @@ data class GamePrefs(
     }
 }
 
-class GamePrefsRepository(context: Context) {
+class GamePrefsRepository(
+    context: Context,
+    private val database: AppDatabase = AppDatabase.getInstance(context),
+    private val legacyReader: suspend () -> Preferences = { context.applicationContext.gamePrefsDataStore.data.first() },
+    private val widgetRefresher: (suspend () -> Unit)? = null
+) {
     private val appContext = context.applicationContext
-    private val dataStore = appContext.gamePrefsDataStore
 
-    val prefsFlow: Flow<GamePrefs> = dataStore.data.map { prefs ->
-        mapPreferences(prefs)
+    private val dao = database.catchDao()
+
+    val prefsFlow: Flow<GamePrefs> = flow {
+        ensureRoomState()
+        emitAll(dao.observeWallet().filterNotNull().map { mapPreferences(PlayerStateCodec.decode(it)) })
+    }
+
+    /** Insert-ignore makes concurrent startup/import and crash/retry safe. */
+    internal suspend fun ensureRoomState() {
+        if (dao.getWallet() != null) return
+        val legacy = PlayerStateCodec.encode(legacyReader())
+        database.withTransaction { dao.importWallet(legacy) }
+    }
+
+    private suspend fun editPrefs(transform: (MutablePreferences) -> Unit) {
+        ensureRoomState()
+        database.withTransaction {
+            val prefs = PlayerStateCodec.decode(checkNotNull(dao.getWallet()))
+            transform(prefs)
+            dao.saveWallet(PlayerStateCodec.encode(prefs))
+        }
+    }
+
+    internal suspend fun refreshWidget() {
+        try {
+            if (widgetRefresher != null) widgetRefresher.invoke() else TrophyWidget().updateAll(appContext)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("PocketLagoon", "Widget refresh failed after committed player-state update", error)
+        }
+    }
+
+    internal fun applySettlement(wallet: PlayerWalletEntity, fish: FishCatchEntity,
+                                 disposition: CatchDisposition, baitId: String?): PlayerWalletEntity {
+        val prefs = PlayerStateCodec.decode(wallet)
+        val current = mapPreferences(prefs)
+        val next = SettlementRules.apply(current, fish, disposition, baitId)
+        prefs[KEY_COINS] = next.coins
+        prefs[KEY_ANGLER_XP] = next.anglerXp
+        prefs[KEY_TROPHY_TOKENS] = next.trophyTokens
+        prefs[KEY_BAIT_COUNTS] = encodeBaitCounts(next.baitCounts)
+        prefs[KEY_EQUIPPED_LURE] = next.equippedLureId
+        return PlayerStateCodec.encode(prefs)
     }
 
     suspend fun getCurrentPrefs(): GamePrefs = prefsFlow.first()
 
     suspend fun awardKeepAndSellRewards(coinsDelta: Int, xpDelta: Int) {
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentCoins = prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS
             val currentXp = prefs[KEY_ANGLER_XP] ?: 0
             prefs[KEY_COINS] = (currentCoins + coinsDelta).coerceAtLeast(0)
@@ -159,7 +211,7 @@ class GamePrefsRepository(context: Context) {
     }
 
     suspend fun awardCatchAndReleaseRewards(tokensDelta: Int, xpDelta: Int) {
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentTokens = prefs[KEY_TROPHY_TOKENS] ?: 0
             val currentXp = prefs[KEY_ANGLER_XP] ?: 0
             prefs[KEY_TROPHY_TOKENS] = (currentTokens + tokensDelta).coerceAtLeast(0)
@@ -168,7 +220,7 @@ class GamePrefsRepository(context: Context) {
     }
 
     suspend fun equipRod(rodId: String) {
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val unlocked = (prefs[KEY_UNLOCKED_RODS] ?: setOf(TackleCatalog.DEFAULT_ROD_ID)) +
                 TackleCatalog.DEFAULT_ROD_ID
             if (rodId in unlocked) {
@@ -179,7 +231,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun unlockAndEquipRod(rodId: String, costCoins: Int): Boolean {
         var success = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentCoins = prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS
             val unlocked = (prefs[KEY_UNLOCKED_RODS] ?: setOf(TackleCatalog.DEFAULT_ROD_ID)) +
                 TackleCatalog.DEFAULT_ROD_ID
@@ -198,7 +250,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun equipTackle(tackle: LureItem): Boolean {
         var equipped = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val mapped = mapPreferences(prefs)
             if (mapped.isTackleUsable(tackle)) {
                 prefs[KEY_EQUIPPED_LURE] = tackle.id
@@ -211,7 +263,7 @@ class GamePrefsRepository(context: Context) {
     suspend fun buyNaturalBaitPack(bait: LureItem): Boolean {
         if (!bait.isConsumable) return false
         var purchased = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentCoins = prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS
             if (currentCoins >= bait.costCoins) {
                 val counts = decodeBaitCounts(prefs[KEY_BAIT_COUNTS]).toMutableMap()
@@ -227,7 +279,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun consumeNaturalBait(baitId: String): String? {
         var switchedToId: String? = null
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val counts = decodeBaitCounts(prefs[KEY_BAIT_COUNTS]).toMutableMap()
             val prev = (counts[baitId] ?: 0).coerceAtLeast(0)
             if (prev > 0) {
@@ -249,7 +301,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun digForFreeWorms(): Boolean {
         var granted = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val mapped = mapPreferences(prefs)
             if (mapped.canDigForFreeWorms()) {
                 val counts = mapped.baitCounts.toMutableMap()
@@ -266,7 +318,7 @@ class GamePrefsRepository(context: Context) {
     suspend fun unlockAndEquipArtificialLure(lure: LureItem): Boolean {
         if (lure.isConsumable) return false
         var success = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentCoins = prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS
             val unlocked = prefs[KEY_UNLOCKED_LURES] ?: emptySet()
             val broken = prefs[KEY_BROKEN_LURES] ?: emptySet()
@@ -290,7 +342,7 @@ class GamePrefsRepository(context: Context) {
     suspend fun replaceBrokenLure(lure: LureItem): Boolean {
         if (lure.isConsumable) return false
         var replaced = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val currentCoins = prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS
             val unlocked = prefs[KEY_UNLOCKED_LURES] ?: emptySet()
             val broken = prefs[KEY_BROKEN_LURES] ?: emptySet()
@@ -306,7 +358,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun markArtificialLureBroken(lureId: String): String? {
         var autoSwitchedTo: String? = null
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val current = mapPreferences(prefs)
             val updated = current.withBrokenArtificialLure(lureId)
             prefs[KEY_UNLOCKED_LURES] = updated.unlockedLureIds
@@ -321,7 +373,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun setActiveSpot(spot: WaterBody): Boolean {
         var changed = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val rank = GamePrefs.computeAnglerRank(prefs[KEY_ANGLER_XP] ?: 0)
             if (rank >= spot.requiredRank) {
                 prefs[KEY_ACTIVE_SPOT] = spot.name
@@ -333,7 +385,7 @@ class GamePrefsRepository(context: Context) {
 
     suspend fun unlockOrEquipWidgetTheme(theme: WidgetTheme): Boolean {
         var success = false
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val unlockedNames = (prefs[KEY_UNLOCKED_WIDGET_THEMES] ?: setOf(WidgetTheme.LIVE_TANK.name)) +
                 WidgetTheme.LIVE_TANK.name
             val currentTokens = prefs[KEY_TROPHY_TOKENS] ?: 0
@@ -348,7 +400,7 @@ class GamePrefsRepository(context: Context) {
             }
         }
         if (success) {
-            TrophyWidget().updateAll(appContext)
+            refreshWidget()
         }
         return success
     }
@@ -358,7 +410,7 @@ class GamePrefsRepository(context: Context) {
         bonusCoins: Int = TRAP_REWARD_COINS
     ): TrapCollectionResult? {
         var result: TrapCollectionResult? = null
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             val mapped = mapPreferences(prefs)
             if (mapped.isTrapFull(nowMs)) {
                 val (updated, reward) = mapped.withTrapCollected(nowMs, bonusCoins)
@@ -372,12 +424,12 @@ class GamePrefsRepository(context: Context) {
             }
         }
         if (result != null) {
-            TrophyWidget().updateAll(appContext)
+            refreshWidget()
         }
         return result
     }
 
-    private fun mapPreferences(prefs: Preferences): GamePrefs {
+    internal fun mapPreferences(prefs: Preferences): GamePrefs {
         val anglerXp = (prefs[KEY_ANGLER_XP] ?: 0).coerceAtLeast(0)
         val anglerRank = GamePrefs.computeAnglerRank(anglerXp)
 
@@ -427,7 +479,7 @@ class GamePrefsRepository(context: Context) {
     }
 
     suspend fun setVibrationsEnabled(enabled: Boolean) {
-        dataStore.edit { prefs ->
+        editPrefs { prefs ->
             prefs[KEY_VIBRATIONS_ENABLED] = enabled
         }
     }
