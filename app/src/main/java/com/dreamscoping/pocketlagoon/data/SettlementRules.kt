@@ -16,9 +16,10 @@ internal object SettlementRules {
         if (baitId != null) {
             require(TackleCatalog.naturalBaits.any { it.id == baitId }) { "Not natural bait: $baitId" }
             val count = next.baitCount(baitId)
-            check(count > 0) { "No bait left for settlement" }
-            next = next.copy(baitCounts = next.baitCounts + (baitId to count - 1))
-            if (count == 1 && next.equippedLureId == baitId) {
+            // A previous cast's asynchronous debit may have used the final bait before the
+            // UI observed it. The fish already exists: allow saving it without a negative debit.
+            next = next.copy(baitCounts = next.baitCounts + (baitId to (count - 1).coerceAtLeast(0)))
+            if (count <= 1 && next.equippedLureId == baitId) {
                 next = next.copy(equippedLureId = next.findFirstUsableTackleId() ?: baitId)
             }
         }

@@ -153,4 +153,14 @@ class SettlementDatabaseTest {
         assertEquals(120 - bait.costCoins, prefs.getCurrentPrefs().coins)
         assertEquals(5 + bait.packSize, prefs.getCurrentPrefs().baitCount(bait.id))
     }
+
+    @Test fun alreadyDebitedBaitStillAllowsIdempotentCatchSettlement() = runBlocking {
+        val prefs = GamePrefsRepository(context, database)
+        repeat(5) { prefs.consumeNaturalBait("bobber_worm") }
+        assertTrue(repository.settleCatch("last-bait", fish, CatchDisposition.SOLD, "bobber_worm"))
+        assertFalse(repository.settleCatch("last-bait", fish, CatchDisposition.RELEASED, "bobber_worm"))
+        assertEquals(120, prefs.getCurrentPrefs().coins)
+        assertEquals(0, prefs.getCurrentPrefs().baitCount("bobber_worm"))
+        assertEquals(1, dao.observeAllCatches().first().size)
+    }
 }

@@ -27,8 +27,11 @@ class SettlementRulesTest {
         assertEquals("live_minnows", result.equippedLureId)
     }
 
-    @Test(expected = IllegalStateException::class) fun emptyBaitCannotGrantFreeFish() {
-        SettlementRules.apply(GamePrefs(baitCounts = emptyMap()), fish, CatchDisposition.SOLD, "bobber_worm")
+    @Test fun alreadySpentLastBaitDoesNotTrapAnExistingCatch() {
+        val result = SettlementRules.apply(GamePrefs(baitCounts = emptyMap()), fish, CatchDisposition.SOLD, "bobber_worm")
+        assertEquals(80, result.coins)
+        assertEquals(70, result.anglerXp)
+        assertEquals(0, result.baitCount("bobber_worm"))
     }
 
     @Test fun codecPreservesTypesAndEveryPreferenceAcrossRoundTrip() {
