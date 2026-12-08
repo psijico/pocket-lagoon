@@ -17,6 +17,15 @@ data class ReleaseNotes(
 object PatchNotes {
     val releases: List<ReleaseNotes> = listOf(
         ReleaseNotes(
+            versionCode = 3,
+            versionName = "1.1.1",
+            title = "Last-bait fix",
+            notes = listOf(
+                "Fixed: landing a fish with your very last bait could leave the catch screen stuck on Sell / Release / Keep.",
+                "Behind the scenes: new automated checks for fights, pausing, gear swaps and payouts to keep updates stable."
+            )
+        ),
+        ReleaseNotes(
             versionCode = 2,
             versionName = "1.1.0",
             title = "Fairer catches & steadier saves",
