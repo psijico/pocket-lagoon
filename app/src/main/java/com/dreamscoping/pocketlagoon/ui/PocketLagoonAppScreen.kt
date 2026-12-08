@@ -14,10 +14,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,6 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dreamscoping.pocketlagoon.game.FishingViewModel
 import com.dreamscoping.pocketlagoon.game.HapticManager
+import com.dreamscoping.pocketlagoon.game.SoundManager
 import com.dreamscoping.pocketlagoon.ui.fishing.FishingScreen
 import com.dreamscoping.pocketlagoon.ui.menu.HomeMenuScreen
 import com.dreamscoping.pocketlagoon.ui.patchnotes.PatchNotesDialog
@@ -61,6 +64,8 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
 
     val context = LocalContext.current
     val hapticManager = remember(context) { HapticManager(context) }
+    val soundManager = remember(context) { SoundManager(context) }
+    DisposableEffect(soundManager) { onDispose { soundManager.release() } }
 
     val patchNotesStore = remember(context) { PatchNotesStore(context) }
     var unseenReleases by remember { mutableStateOf(patchNotesStore.unseenReleases()) }
@@ -75,9 +80,12 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
     val tutorialStore = remember(context) { TutorialStore(context) }
     var tutorial by remember {
         mutableStateOf(
-            if (tutorialStore.isCompleted) null else TutorialProgress(FishingTutorial.stepFor(uiState.phase))
+            // A first play must finish the tutorial; only replays offer Skip
+            if (tutorialStore.isCompleted) null else TutorialProgress(FishingTutorial.stepFor(uiState.phase), skippable = false)
         )
     }
+    // New players start on the water, where the tutorial is
+    val startRoute = remember { if (tutorialStore.isCompleted) AppDestination.MENU.route else AppDestination.FISH.route }
     var lastPhase by remember { mutableStateOf(uiState.phase) }
     LaunchedEffect(uiState.phase) {
         val from = lastPhase
@@ -96,9 +104,11 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
         tutorial = null
     }
 
-    LaunchedEffect(viewModel, hapticManager) {
-        viewModel.hapticEvents.collect { cue ->
-            hapticManager.play(cue)
+    val currentPrefs by rememberUpdatedState(uiState.prefs)
+    LaunchedEffect(viewModel, hapticManager, soundManager) {
+        viewModel.feedbackEvents.collect { cue ->
+            if (currentPrefs.vibrationsEnabled) hapticManager.play(cue)
+            if (currentPrefs.soundEnabled) soundManager.play(cue)
         }
     }
 
@@ -138,7 +148,7 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = AppDestination.MENU.route,
+            startDestination = startRoute,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -157,14 +167,16 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                     },
                     onOpenStore = { navigateToTab(AppDestination.TACKLE) },
                     onOpenTrophyRoom = { navigateToTab(AppDestination.TROPHY) },
-                    onEquipTackle = viewModel::equipTackle,
-                    onBuyOrEquipRod = viewModel::buyOrEquipRod,
                     onDigForFreeWorms = viewModel::digForFreeWorms,
                     onCollectTrap = viewModel::collectPassiveTrap,
                     onToggleVibrations = viewModel::setVibrationsEnabled,
+                    onToggleSound = viewModel::setSoundEnabled,
+                    onClaimDailyGoal = viewModel::claimDailyGoal,
+                    onClaimDailyBonus = viewModel::claimDailyBonus,
+                    onClaimMastery = viewModel::claimSpotMastery,
                     onReplayTutorial = {
                         tutorialStore.reset()
-                        tutorial = TutorialProgress(FishingTutorial.stepFor(uiState.phase))
+                        tutorial = TutorialProgress(FishingTutorial.stepFor(uiState.phase), skippable = true)
                         navigateToTab(AppDestination.FISH)
                     }
                 )
@@ -175,6 +187,12 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                 LifecycleResumeEffect(viewModel) {
                     viewModel.setFishingScreenActive(true)
                     onPauseOrDispose { viewModel.setFishingScreenActive(false) }
+                }
+                // Lapping-water ambience while fishing (and only with sound on)
+                val soundOn = uiState.prefs.soundEnabled
+                LifecycleResumeEffect(soundManager, soundOn) {
+                    soundManager.setAmbienceActive(soundOn)
+                    onPauseOrDispose { soundManager.setAmbienceActive(false) }
                 }
                 FishingScreen(
                     uiState = uiState,
@@ -222,6 +240,7 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                     isTrapFull = uiState.isTrapFull,
                     statusMessage = uiState.statusMessage,
                     onUnlockOrEquipWidgetTheme = viewModel::unlockOrEquipWidgetTheme,
+                    onUnlockOrEquipCosmetic = viewModel::unlockOrEquipCosmetic,
                     onBuyOrEquipRod = viewModel::buyOrEquipRod,
                     onEquipTackle = viewModel::equipTackle,
                     onBuyNaturalBaitPack = viewModel::buyNaturalBaitPack,

@@ -29,10 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Phishing
@@ -41,11 +42,14 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,19 +68,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dreamscoping.pocketlagoon.data.DepthZone
+import com.dreamscoping.pocketlagoon.data.DailyGoals
+import com.dreamscoping.pocketlagoon.data.DailyGoalsState
 import com.dreamscoping.pocketlagoon.data.GamePrefs
+import com.dreamscoping.pocketlagoon.data.GoalKind
+import com.dreamscoping.pocketlagoon.data.GoalStatus
 import com.dreamscoping.pocketlagoon.data.LureItem
-import com.dreamscoping.pocketlagoon.data.RodItem
 import com.dreamscoping.pocketlagoon.data.SpeciesCatalog
+import com.dreamscoping.pocketlagoon.data.SpotMastery
+import com.dreamscoping.pocketlagoon.data.SpotMasteryStatus
 import com.dreamscoping.pocketlagoon.data.TackleAdvisor
-import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
@@ -92,43 +98,19 @@ private data class BiomeAccent(
 )
 
 private fun biomeAccentFor(spot: WaterBody): BiomeAccent = when (spot) {
-    WaterBody.FRESHWATER_CANAL -> BiomeAccent(
-        primary = Color(0xFFFFC95C),
-        badgeBg = Color(0xFFFFCA5C),
-        badgeText = Color(0xFF241604)
-    )
-    WaterBody.LILY_PADS_SWAMP -> BiomeAccent(
-        primary = Color(0xFF52E5A8),
-        badgeBg = Color(0xFF52E5A8),
-        badgeText = Color(0xFF07291B)
-    )
-    WaterBody.DEEP_RIVER_SPRINGS -> BiomeAccent(
-        primary = Color(0xFF56E2FF),
-        badgeBg = Color(0xFF56E2FF),
-        badgeText = Color(0xFF062530)
-    )
-    WaterBody.BRACKISH_ESTUARY -> BiomeAccent(
-        primary = Color(0xFFFF8E63),
-        badgeBg = Color(0xFFFF8E63),
-        badgeText = Color(0xFF2B1005)
-    )
-    WaterBody.GRASS_FLATS -> BiomeAccent(
-        primary = Color(0xFF47F0DC),
-        badgeBg = Color(0xFF47F0DC),
-        badgeText = Color(0xFF062925)
-    )
-    WaterBody.OFFSHORE_REEF_PIER -> BiomeAccent(
-        primary = Color(0xFF6AB2FF),
-        badgeBg = Color(0xFF6AB2FF),
-        badgeText = Color(0xFF071D36)
-    )
+    WaterBody.FRESHWATER_CANAL -> BiomeAccent(Color(0xFFFFC95C), Color(0xFFFFCA5C), Color(0xFF241604))
+    WaterBody.LILY_PADS_SWAMP -> BiomeAccent(Color(0xFF52E5A8), Color(0xFF52E5A8), Color(0xFF07291B))
+    WaterBody.DEEP_RIVER_SPRINGS -> BiomeAccent(Color(0xFF56E2FF), Color(0xFF56E2FF), Color(0xFF062530))
+    WaterBody.BRACKISH_ESTUARY -> BiomeAccent(Color(0xFFFF8E63), Color(0xFFFF8E63), Color(0xFF2B1005))
+    WaterBody.GRASS_FLATS -> BiomeAccent(Color(0xFF47F0DC), Color(0xFF47F0DC), Color(0xFF062925))
+    WaterBody.OFFSHORE_REEF_PIER -> BiomeAccent(Color(0xFF6AB2FF), Color(0xFF6AB2FF), Color(0xFF071D36))
 }
 
-private fun depthColorFor(zone: DepthZone): Color = when (zone) {
-    DepthZone.SURFACE -> Color(0xFF5CE1FF)
-    DepthZone.MID_COLUMN -> Color(0xFF5EF2C3)
-    DepthZone.BOTTOM -> Color(0xFFFFC866)
-}
+private val GoldCoin = Color(0xFFFFD55E)
+private val TokenMint = Color(0xFF66FFE0)
+private val SkyBlue = Color(0xFF9EDBFF)
+private val ClaimGold = Color(0xFFFFC94D)
+private val InkDark = Color(0xFF1E170B)
 
 /**
  * Biome art is decoded once per process off the main thread, so scrolling the Dock never
@@ -160,6 +142,10 @@ private fun rememberBiomeArt(spot: WaterBody): ImageBitmap? {
     return art
 }
 
+/**
+ * The Dock: rank and wallet, one big Cast off card, today's goals, a swipeable row of spots,
+ * and two small shortcuts. Tackle lives in the Store and the in-game bait picker.
+ */
 @Composable
 fun HomeMenuScreen(
     uiState: FishingUiState,
@@ -167,11 +153,13 @@ fun HomeMenuScreen(
     onSelectLocationAndFish: (WaterBody) -> Unit,
     onOpenStore: () -> Unit,
     onOpenTrophyRoom: () -> Unit,
-    onEquipTackle: (LureItem) -> Unit,
-    onBuyOrEquipRod: (RodItem) -> Unit,
     onDigForFreeWorms: () -> Unit,
     onCollectTrap: () -> Unit,
     onToggleVibrations: (Boolean) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
+    onClaimDailyGoal: (Int) -> Unit,
+    onClaimDailyBonus: () -> Unit,
+    onClaimMastery: (WaterBody) -> Unit,
     onReplayTutorial: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -179,31 +167,24 @@ fun HomeMenuScreen(
     val discoveredCount = remember(uiState.catches) {
         uiState.catches.mapTo(HashSet()) { it.speciesId }.size
     }
-    val unlockedRods = remember(prefs.unlockedRodIds, prefs.equippedRodId) {
-        TackleCatalog.rods
-            .filter { it.id in prefs.unlockedRodIds }
-            .sortedByDescending { it.id == prefs.equippedRodId }
+    val today = DailyGoals.today()
+    val goals = remember(today, uiState.catches, prefs.dailyClaims) {
+        DailyGoals.state(today, uiState.catches, prefs.dailyClaims)
     }
-    // Only what the player can use right now (equipped first, then top-water to bottom)
-    val usableTackle = remember(prefs.baitCounts, prefs.unlockedLureIds, prefs.brokenLureIds, prefs.equippedLureId) {
-        TackleAdvisor.organize(TackleCatalog.lures.filter { prefs.isTackleUsable(it) }, prefs)
+    val mastery = remember(uiState.catches, prefs.masteryClaims) {
+        SpotMastery.all(uiState.catches, prefs.masteryClaims)
     }
-    val speciesPerSpot = remember {
-        WaterBody.entries.associateWith { SpeciesCatalog.forWaterBody(it).size }
-    }
-    val bestPerSpot = remember {
-        WaterBody.entries.associateWith { TackleAdvisor.bestTackleFor(it) }
-    }
+    val bestHere = remember(prefs.activeSpot) { TackleAdvisor.bestTackleFor(prefs.activeSpot, limit = 2) }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF15536B), Color(0xFF12465B), Color(0xFF0D3243))
+                    colors = listOf(Color(0xFF16576F), Color(0xFF123F58), Color(0xFF0E2B45))
                 )
             ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "header") {
@@ -211,8 +192,11 @@ fun HomeMenuScreen(
                 prefs = prefs,
                 discoveredCount = discoveredCount,
                 totalSpeciesCount = SpeciesCatalog.all.size.coerceAtLeast(1),
+                onOpenStore = onOpenStore,
                 onOpenTrophyRoom = onOpenTrophyRoom,
-                onToggleVibrations = onToggleVibrations
+                onToggleVibrations = onToggleVibrations,
+                onToggleSound = onToggleSound,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
@@ -220,7 +204,8 @@ fun HomeMenuScreen(
             AnimatedVisibility(
                 visible = uiState.statusMessage != null,
                 enter = fadeIn(),
-                exit = fadeOut()
+                exit = fadeOut(),
+                modifier = Modifier.padding(horizontal = 16.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -241,61 +226,25 @@ fun HomeMenuScreen(
             }
         }
 
-        item(key = "continue") {
-            ContinueFishingCard(
+        item(key = "cast-off") {
+            CastOffCard(
                 spot = prefs.activeSpot,
-                rod = uiState.equippedRod,
                 lure = uiState.equippedLure,
                 baitCount = prefs.baitCount(uiState.equippedLure.id),
-                onStartFishing = onStartFishing
+                bestHere = bestHere,
+                canDigForWorms = prefs.canDigForFreeWorms(),
+                onStartFishing = onStartFishing,
+                onDigForFreeWorms = onDigForFreeWorms,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
-        item(key = "quick-actions") {
-            val trapReady = uiState.isTrapFull
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QuickActionTile(
-                    icon = Icons.Rounded.Inventory2,
-                    title = if (trapReady) "Trap full!" else "Crab Trap",
-                    subtitle = if (trapReady) "Tap to collect" else "Ready in ${uiState.trapRemainingFormatted}",
-                    gradientColors = if (trapReady) {
-                        listOf(Color(0xFFFF6B57), Color(0xFFD63B3B))
-                    } else {
-                        listOf(Color(0xFF2F7FB5), Color(0xFF1E568A))
-                    },
-                    onClick = onCollectTrap,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                QuickActionTile(
-                    icon = Icons.Rounded.School,
-                    title = "How to play",
-                    subtitle = "Replay the tutorial",
-                    gradientColors = listOf(Color(0xFF28B59B), Color(0xFF197A82)),
-                    onClick = onReplayTutorial,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-            }
-        }
-
-        item(key = "tackle") {
-            TackleSection(
-                prefs = prefs,
-                unlockedRods = unlockedRods,
-                usableTackle = usableTackle,
-                bestHere = bestPerSpot.getValue(prefs.activeSpot),
-                onEquipTackle = onEquipTackle,
-                onBuyOrEquipRod = onBuyOrEquipRod,
-                onDigForFreeWorms = onDigForFreeWorms,
-                onOpenStore = onOpenStore
+        item(key = "goals") {
+            DailyGoalsCard(
+                state = goals,
+                onClaimGoal = onClaimDailyGoal,
+                onClaimBonus = onClaimDailyBonus,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
@@ -303,7 +252,7 @@ fun HomeMenuScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, start = 2.dp, end = 2.dp),
+                    .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
@@ -314,22 +263,65 @@ fun HomeMenuScreen(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${WaterBody.entries.count { prefs.isSpotUnlocked(it) }}/${WaterBody.entries.size} unlocked",
+                    text = "${WaterBody.entries.count { prefs.isSpotUnlocked(it) }}/${WaterBody.entries.size} open · swipe",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color(0xFFC2ECF5)
                 )
             }
         }
 
-        items(WaterBody.entries, key = { it.name }) { spot ->
-            SpotCard(
-                spot = spot,
-                speciesCount = speciesPerSpot.getValue(spot),
-                bestTackle = bestPerSpot.getValue(spot),
-                unlocked = prefs.isSpotUnlocked(spot),
-                isSelected = prefs.activeSpot == spot,
-                onClick = { onSelectLocationAndFish(spot) }
-            )
+        item(key = "spots") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(WaterBody.entries, key = { it.name }) { spot ->
+                    SpotCard(
+                        spot = spot,
+                        mastery = mastery.getValue(spot),
+                        unlocked = prefs.isSpotUnlocked(spot),
+                        isSelected = prefs.activeSpot == spot,
+                        onClick = { onSelectLocationAndFish(spot) },
+                        onClaimMastery = { onClaimMastery(spot) }
+                    )
+                }
+            }
+        }
+
+        item(key = "shortcuts") {
+            val trapReady = uiState.isTrapFull
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ShortcutTile(
+                    icon = Icons.Rounded.Inventory2,
+                    title = if (trapReady) "Trap full!" else "Crab Trap",
+                    subtitle = if (trapReady) "Tap to collect" else "Ready in ${uiState.trapRemainingFormatted}",
+                    gradientColors = if (trapReady) {
+                        listOf(Color(0xFFFF8A4C), Color(0xFFE0483B))
+                    } else {
+                        listOf(Color(0xFF3A86C8), Color(0xFF2A5A9E))
+                    },
+                    onClick = onCollectTrap,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                ShortcutTile(
+                    icon = Icons.Rounded.School,
+                    title = "How to play",
+                    subtitle = "Replay the tutorial",
+                    gradientColors = listOf(Color(0xFF2CC49E), Color(0xFF1A8582)),
+                    onClick = onReplayTutorial,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
     }
 }
@@ -339,98 +331,102 @@ private fun DockHeader(
     prefs: GamePrefs,
     discoveredCount: Int,
     totalSpeciesCount: Int,
+    onOpenStore: () -> Unit,
     onOpenTrophyRoom: () -> Unit,
-    onToggleVibrations: (Boolean) -> Unit
+    onToggleVibrations: (Boolean) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF1E6E85), Color(0xFF19586E), Color(0xFF285575))
+                    colors = listOf(Color(0xFF2A8C9E), Color(0xFF2B6C9C), Color(0xFF4B4F9C))
                 )
             )
-            .border(1.5.dp, Color(0x558CF5E8), RoundedCornerShape(22.dp))
-            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
+            .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Pocket Lagoon",
                 style = MaterialTheme.typography.titleLarge,
-                color = Color(0xFFFFDF7A),
+                color = Color(0xFFFFE27A),
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = { onToggleSound(!prefs.soundEnabled) }) {
+                Icon(
+                    imageVector = if (prefs.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                    contentDescription = if (prefs.soundEnabled) "Turn sound off" else "Turn sound on",
+                    tint = if (prefs.soundEnabled) Color(0xFFB8F5FF) else Color(0x80D0E0E6)
+                )
+            }
             IconButton(onClick = { onToggleVibrations(!prefs.vibrationsEnabled) }) {
                 Icon(
                     imageVector = Icons.Rounded.Vibration,
                     contentDescription = if (prefs.vibrationsEnabled) "Turn vibrations off" else "Turn vibrations on",
-                    tint = if (prefs.vibrationsEnabled) Color(0xFFFFB28A) else Color(0x80B4CCD4)
+                    tint = if (prefs.vibrationsEnabled) Color(0xFFFFC2A0) else Color(0x80D0E0E6)
                 )
             }
         }
 
         Row(
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Stars,
-                contentDescription = null,
-                tint = Color(0xFFFFD55E),
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = "Rank ${prefs.anglerRank}",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold
-            )
-            LinearProgressIndicator(
-                progress = { prefs.rankProgressFraction },
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = Color(0xFF5EF2D6),
-                trackColor = Color(0x5509222E)
-            )
-            Text(
-                text = "${prefs.xpIntoCurrentRank}/${prefs.xpForNextRank} XP",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFE0FAFF),
-                fontWeight = FontWeight.SemiBold
-            )
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFFFFE27A), Color(0xFFFFA94D))))
+            ) {
+                Text(
+                    text = "${prefs.anglerRank}",
+                    color = InkDark,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row {
+                    Text(
+                        text = "Angler rank",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${prefs.xpIntoCurrentRank}/${prefs.xpForNextRank} XP",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFE0FAFF),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                SolidBar(
+                    progress = prefs.rankProgressFraction,
+                    color = Color(0xFF7CFFE1),
+                    trackColor = Color(0x5509222E),
+                    height = 8.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         Row(
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.padding(end = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            StatChip(Icons.Rounded.MonetizationOn, GoldCoin, "${prefs.coins}", "Coins, open Store", onOpenStore, Modifier.weight(1f))
+            StatChip(Icons.Rounded.EmojiEvents, TokenMint, "${prefs.trophyTokens}", "Trophy tokens, open Store", onOpenStore, Modifier.weight(1f))
             StatChip(
-                icon = Icons.Rounded.MonetizationOn,
-                iconTint = Color(0xFFFFD55E),
-                label = "${prefs.coins}",
-                description = "Coins",
-                modifier = Modifier.weight(1f)
-            )
-            StatChip(
-                icon = Icons.Rounded.EmojiEvents,
-                iconTint = Color(0xFF66FFE0),
-                label = "${prefs.trophyTokens}",
-                description = "Trophy tokens",
-                modifier = Modifier.weight(1f)
-            )
-            StatChip(
-                icon = Icons.Rounded.Phishing,
-                iconTint = Color(0xFF9EDBFF),
-                label = "$discoveredCount/$totalSpeciesCount",
-                description = "Species discovered",
-                onClick = onOpenTrophyRoom,
-                modifier = Modifier.weight(1f)
+                Icons.Rounded.Phishing, SkyBlue, "$discoveredCount/$totalSpeciesCount",
+                "Species discovered, open Trophies", onOpenTrophyRoom, Modifier.weight(1f)
             )
         }
     }
@@ -442,24 +438,20 @@ private fun StatChip(
     iconTint: Color,
     label: String,
     description: String,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0x40091F2A))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(Color(0x4D0A1E2E))
+            .border(1.dp, iconTint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = iconTint,
-            modifier = Modifier.size(16.dp)
-        )
+        Icon(imageVector = icon, contentDescription = description, tint = iconTint, modifier = Modifier.size(16.dp))
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = label,
@@ -472,21 +464,24 @@ private fun StatChip(
 }
 
 @Composable
-private fun ContinueFishingCard(
+private fun CastOffCard(
     spot: WaterBody,
-    rod: RodItem,
     lure: LureItem,
     baitCount: Int,
-    onStartFishing: () -> Unit
+    bestHere: List<LureItem>,
+    canDigForWorms: Boolean,
+    onStartFishing: () -> Unit,
+    onDigForFreeWorms: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val art = rememberBiomeArt(spot)
     val accent = remember(spot) { biomeAccentFor(spot) }
-    val tackleLine = if (lure.isConsumable) "${rod.name} · ${lure.name} x$baitCount" else "${rod.name} · ${lure.name}"
+    val baitLine = if (lure.isConsumable) "${lure.name} x$baitCount" else lure.name
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(186.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Color(0xFF164A5E))
             .border(2.dp, accent.primary, RoundedCornerShape(24.dp))
@@ -504,7 +499,7 @@ private fun ContinueFishingCard(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0x22081C26), Color(0x99081C26), Color(0xE6071A24))
+                        colors = listOf(Color(0x11081C26), Color(0x88081C26), Color(0xE6071A24))
                     )
                 )
         )
@@ -516,7 +511,7 @@ private fun ContinueFishingCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "CONTINUE FISHING · ${spot.timeOfDayLabel.uppercase()}",
+                    text = spot.timeOfDayLabel.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = accent.primary,
                     fontWeight = FontWeight.ExtraBold
@@ -531,34 +526,241 @@ private fun ContinueFishingCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = tackleLine,
+                    text = "On your line: $baitLine",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFE4F6FC),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (bestHere.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.TipsAndUpdates,
+                            contentDescription = null,
+                            tint = Color(0xFFFFD27A),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = " Best here: ${bestHere.joinToString(" · ") { it.name }}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFFE3AE),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-            Button(
-                onClick = onStartFishing,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accent.badgeBg,
-                    contentColor = accent.badgeText
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Cast off", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            if (canDigForWorms) {
+                Button(
+                    onClick = onDigForFreeWorms,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MintRipple, contentColor = Color(0xFF07241D)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text("Out of bait! Dig for 5 free worms", fontWeight = FontWeight.ExtraBold)
+                }
+            } else {
+                Button(
+                    onClick = onStartFishing,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent.badgeBg, contentColor = accent.badgeText),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cast off", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun QuickActionTile(
+private fun DailyGoalsCard(
+    state: DailyGoalsState,
+    onClaimGoal: (Int) -> Unit,
+    onClaimBonus: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF6A3FA0), Color(0xFF3D4FA8), Color(0xFF1F6F96))))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Today's goals",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x40000000))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = if (state.streakDays > 0) Color(0xFFFF9A4D) else Color(0x88FFFFFF),
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = if (state.streakDays > 0) " ${state.streakDays}-day streak" else " Start a streak",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        state.goals.forEach { goal ->
+            GoalRow(status = goal, onClaim = { onClaimGoal(goal.goal.index) })
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0x33000000))
+                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.EmojiEvents,
+                contentDescription = null,
+                tint = TokenMint,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = when {
+                    state.bonusClaimed -> "  Bonus collected. See you tomorrow!"
+                    else -> "  Finish all 3: +${state.bonusTokens} Trophy Token${if (state.bonusTokens == 1) "" else "s"}"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            if (state.canClaimBonus) {
+                ClaimButton(onClick = onClaimBonus)
+            } else {
+                Spacer(modifier = Modifier.height(36.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalRow(status: GoalStatus, onClaim: () -> Unit) {
+    val (icon, tint) = when (status.goal.kind) {
+        GoalKind.CATCH_ANY -> Icons.Rounded.Phishing to Color(0xFF7CE7FF)
+        GoalKind.CATCH_ON_DEPTH -> Icons.Rounded.Waves to Color(0xFF7CFFC4)
+        GoalKind.CATCH_UNCOMMON_PLUS -> Icons.Rounded.AutoAwesome to Color(0xFFFFD27A)
+        GoalKind.RELEASE -> Icons.Rounded.VolunteerActivism to Color(0xFFFFA3C7)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.22f))
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = status.goal.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SolidBar(
+                    progress = status.progress / status.goal.target.toFloat(),
+                    color = tint,
+                    trackColor = Color(0x33FFFFFF),
+                    height = 6.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "  ${status.progress}/${status.goal.target} · ${status.goal.rewardCoins}c",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFE6E9FF)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        when {
+            status.claimed -> Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = "Claimed",
+                tint = MintRipple,
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .size(24.dp)
+            )
+            status.canClaim -> ClaimButton(onClick = onClaim)
+            else -> Spacer(modifier = Modifier.width(52.dp))
+        }
+    }
+}
+
+/** A plain rounded progress bar (Material's newer one draws a gap and an end dot). */
+@Composable
+private fun SolidBar(
+    progress: Float,
+    color: Color,
+    trackColor: Color,
+    height: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(CircleShape)
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .clip(CircleShape)
+                .background(color)
+        )
+    }
+}
+
+@Composable
+private fun ClaimButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = ClaimGold, contentColor = InkDark),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.height(36.dp)
+    ) {
+        Text("Claim", fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun ShortcutTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -569,18 +771,13 @@ private fun QuickActionTile(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.verticalGradient(gradientColors))
+            .background(Brush.linearGradient(gradientColors))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(24.dp)
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
         Column {
             Text(
                 text = title,
@@ -601,229 +798,29 @@ private fun QuickActionTile(
 }
 
 @Composable
-private fun TackleSection(
-    prefs: GamePrefs,
-    unlockedRods: List<RodItem>,
-    usableTackle: List<LureItem>,
-    bestHere: List<LureItem>,
-    onEquipTackle: (LureItem) -> Unit,
-    onBuyOrEquipRod: (RodItem) -> Unit,
-    onDigForFreeWorms: () -> Unit,
-    onOpenStore: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF164C60))
-            .border(1.5.dp, Color(0x4D7BECE0), RoundedCornerShape(20.dp))
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Your tackle",
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenStore)
-                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Store",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFFFFD66B),
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color(0xFFFFD66B),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        if (bestHere.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 14.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x33F4B860))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.TipsAndUpdates,
-                    contentDescription = null,
-                    tint = Color(0xFFF4B860),
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "Best at ${prefs.activeSpot.displayName}: ${bestHere.joinToString { it.name }}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFFFFE6BC),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            items(unlockedRods, key = { it.id }) { rod ->
-                val equipped = rod.id == prefs.equippedRodId
-                Text(
-                    text = rod.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (equipped) Color(0xFF1E170B) else Color(0xFFE0F6FC),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (equipped) Color(0xFFFFCA5C) else Color(0x550C2B3A))
-                        .border(1.dp, if (equipped) Color(0xFFFFF1C2) else Color(0x44FFFFFF), CircleShape)
-                        .clickable { onBuyOrEquipRod(rod) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-        }
-
-        if (prefs.canDigForFreeWorms()) {
-            Button(
-                onClick = onDigForFreeWorms,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MintRipple,
-                    contentColor = Color(0xFF07241D)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
-            ) {
-                Text("Out of bait! Dig for 5 free worms", fontWeight = FontWeight.ExtraBold)
-            }
-        }
-
-        if (usableTackle.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(usableTackle, key = { it.id }) { item ->
-                    TackleCard(
-                        item = item,
-                        isEquipped = prefs.equippedLureId == item.id,
-                        isBestHere = bestHere.any { it.id == item.id },
-                        badgeText = when {
-                            prefs.equippedLureId == item.id -> "ACTIVE"
-                            item.isConsumable -> "x${prefs.baitCount(item.id)}"
-                            else -> "EQUIP"
-                        },
-                        onClick = { onEquipTackle(item) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TackleCard(
-    item: LureItem,
-    isEquipped: Boolean,
-    isBestHere: Boolean,
-    badgeText: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(104.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isEquipped) Color(0xFF287D8C) else Color(0xFF1B5B70))
-            .border(
-                width = if (isEquipped) 2.dp else 1.dp,
-                color = if (isEquipped) Color(0xFFFFD66B) else Color(0x558CF2E6),
-                shape = RoundedCornerShape(16.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Image(
-            painter = painterResource(VisualAssetRegistry.tackleIconRes(item.id)),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x550A222E))
-                .padding(4.dp)
-        )
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = if (isBestHere) "★ ${item.depthZone.shortLabel} · T${item.tier}" else "${item.depthZone.shortLabel} · T${item.tier}",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isBestHere) Color(0xFFFFD66B) else depthColorFor(item.depthZone),
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = badgeText,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF141B1E),
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (isEquipped) Color(0xFFFFD15C) else Color(0xFF2AD1A8))
-                .padding(horizontal = 9.dp, vertical = 2.dp)
-        )
-    }
-}
-
-@Composable
 private fun SpotCard(
     spot: WaterBody,
-    speciesCount: Int,
-    bestTackle: List<LureItem>,
+    mastery: SpotMasteryStatus,
     unlocked: Boolean,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onClaimMastery: () -> Unit
 ) {
     val art = rememberBiomeArt(spot)
     val accent = remember(spot) { biomeAccentFor(spot) }
+    val borderColor = when {
+        mastery.isMastered && unlocked -> Color(0xFFFFD24D)
+        unlocked -> accent.primary.copy(alpha = if (isSelected) 1f else 0.6f)
+        else -> Color(0x44FFFFFF)
+    }
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(96.dp)
+            .width(196.dp)
+            .height(150.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF164A5E))
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (unlocked) accent.primary.copy(alpha = if (isSelected) 1f else 0.6f) else Color(0x44FFFFFF),
-                shape = RoundedCornerShape(20.dp)
-            )
+            .border(width = if (isSelected || mastery.isMastered) 2.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
     ) {
         if (art != null) {
@@ -833,105 +830,107 @@ private fun SpotCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(if (unlocked) 1f else 0.45f)
+                    .alpha(if (unlocked) 1f else 0.4f)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    // Dark only behind the text so the scenery shows on the right
-                    Brush.horizontalGradient(
-                        colors = listOf(Color(0xCC071A24), Color(0x66081C26), Color(0x00081C26))
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(Color(0x00081C26), Color(0x99081C26), Color(0xE6071A24))))
         )
+        // Top-right state badge
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    when {
+                        !unlocked -> Color(0xD90A1F2B)
+                        isSelected -> accent.badgeBg
+                        else -> Color(0xB30A1F2B)
+                    }
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = spot.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${spot.timeOfDayLabel} · $speciesCount species",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (unlocked) accent.primary else Color(0xFFB4CCD4),
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (bestTackle.isNotEmpty()) {
+            Icon(
+                imageVector = when {
+                    !unlocked -> Icons.Rounded.Lock
+                    isSelected -> Icons.Rounded.CheckCircle
+                    else -> Icons.Rounded.PlayArrow
+                },
+                contentDescription = null,
+                tint = if (isSelected && unlocked) accent.badgeText else Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = when {
+                    !unlocked -> " Rank ${spot.requiredRank}"
+                    isSelected -> " Here"
+                    else -> " Fish"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isSelected && unlocked) accent.badgeText else Color.White,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = spot.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (mastery.canClaim && unlocked) {
+                Button(
+                    onClick = onClaimMastery,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ClaimGold, contentColor = InkDark),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                ) {
                     Text(
-                        text = "Best bait: ${bestTackle.take(2).joinToString(" · ") { it.name }}",
+                        text = "Mastered! +${mastery.rewardCoins}c +${mastery.rewardTokens}T",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFE4F6FC),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Stars,
+                        contentDescription = null,
+                        tint = if (mastery.isMastered) Color(0xFFFFD24D) else accent.primary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = if (mastery.isMastered) " Mastered" else " ${mastery.caughtSpecies}/${mastery.totalSpecies} species",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (mastery.isMastered) Color(0xFFFFE08A) else Color(0xFFE4F6FC),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                    SolidBar(
+                        progress = if (mastery.totalSpecies == 0) 0f else mastery.caughtSpecies / mastery.totalSpecies.toFloat(),
+                        color = if (mastery.isMastered) Color(0xFFFFD24D) else accent.primary,
+                        trackColor = Color(0x33FFFFFF),
+                        height = 5.dp,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            when {
-                !unlocked -> SpotBadge(
-                    icon = Icons.Rounded.Lock,
-                    text = "Rank ${spot.requiredRank}",
-                    background = Color(0xD90A1F2B),
-                    content = Color.White
-                )
-                isSelected -> SpotBadge(
-                    icon = Icons.Rounded.CheckCircle,
-                    text = "Here",
-                    background = accent.badgeBg,
-                    content = accent.badgeText
-                )
-                else -> SpotBadge(
-                    icon = Icons.Rounded.PlayArrow,
-                    text = "Fish",
-                    background = Color(0xD90A1F2B),
-                    content = accent.primary
-                )
-            }
         }
-    }
-}
-
-@Composable
-private fun SpotBadge(
-    icon: ImageVector,
-    text: String,
-    background: Color,
-    content: Color
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(background)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1
-        )
     }
 }

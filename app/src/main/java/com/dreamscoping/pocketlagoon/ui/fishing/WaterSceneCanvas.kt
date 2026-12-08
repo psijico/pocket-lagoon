@@ -41,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.dreamscoping.pocketlagoon.data.Cosmetic
 import com.dreamscoping.pocketlagoon.data.DepthZone
 import com.dreamscoping.pocketlagoon.data.FishBodyShape
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
@@ -180,6 +181,8 @@ fun WaterSceneCanvas(
     lineTension: Float,
     isFishSurging: Boolean,
     engagedShadowId: Long? = null,
+    bobberStyle: Cosmetic = Cosmetic.BOBBER_CLASSIC,
+    rodSkin: Cosmetic = Cosmetic.ROD_CEDAR,
     onWaterDragStart: (Float, Float) -> Unit = { _, _ -> },
     onWaterDragMove: (Float, Float) -> Unit = { _, _ -> },
     onWaterDragDrop: () -> Unit = {},
@@ -278,6 +281,10 @@ fun WaterSceneCanvas(
     }
 
     val palette = remember(waterBody) { paletteFor(waterBody) }
+    val bobberCap = remember(bobberStyle) { Color(bobberStyle.primary) }
+    val bobberBase = remember(bobberStyle) { Color(bobberStyle.secondary) }
+    val rodBody = remember(rodSkin) { Color(rodSkin.primary) }
+    val rodWrap = remember(rodSkin) { Color(rodSkin.secondary) }
 
     Canvas(
         modifier = modifier
@@ -557,7 +564,9 @@ fun WaterSceneCanvas(
             // Live draggable bobber hovering over the drop spot
             drawBobberSprite(
                 center = Offset(targetPos.x, targetPos.y - 16f),
-                scale = 0.92f
+                scale = 0.92f,
+                cap = bobberCap,
+                base = bobberBase
             )
 
             // Floating cast distance pill above the drop point, sized to its text and kept on screen
@@ -715,10 +724,10 @@ fun WaterSceneCanvas(
                 style = Stroke(width = if (phase == FishingPhase.REELING) 3f else 2f)
             )
 
-            drawBobberSprite(bobberPos, scale = 0.85f)
+            drawBobberSprite(bobberPos, scale = 0.85f, cap = bobberCap, base = bobberBase)
         }
 
-        drawDockAndRod(rodPath, rodBase, rodTip)
+        drawDockAndRod(rodPath, rodBase, rodTip, rodBody, rodWrap)
     }
 }
 
@@ -792,10 +801,10 @@ private fun DrawScope.drawQuestionIndicator(
     )
 }
 
-private fun DrawScope.drawBobberSprite(center: Offset, scale: Float) {
+private fun DrawScope.drawBobberSprite(center: Offset, scale: Float, cap: Color, base: Color) {
     val r = 13f * scale
     drawArc(
-        color = Color(0xFFE65336),
+        color = cap,
         startAngle = 180f,
         sweepAngle = 180f,
         useCenter = true,
@@ -803,7 +812,7 @@ private fun DrawScope.drawBobberSprite(center: Offset, scale: Float) {
         size = Size(r * 2f, r * 2f)
     )
     drawArc(
-        color = Color(0xFFFFF8EE),
+        color = base,
         startAngle = 0f,
         sweepAngle = 180f,
         useCenter = true,
@@ -811,7 +820,7 @@ private fun DrawScope.drawBobberSprite(center: Offset, scale: Float) {
         size = Size(r * 2f, r * 2f)
     )
     drawLine(
-        color = Color(0xFFFFF8EE),
+        color = base,
         start = Offset(center.x, center.y - r),
         end = Offset(center.x, center.y - r - 9f * scale),
         strokeWidth = 3f * scale,
@@ -889,7 +898,7 @@ private fun DrawScope.drawAimFanGuide(
     )
 }
 
-private fun DrawScope.drawDockAndRod(rodPath: Path, rodBase: Offset, rodTip: Offset) {
+private fun DrawScope.drawDockAndRod(rodPath: Path, rodBase: Offset, rodTip: Offset, body: Color, wrap: Color) {
     // Centered symmetrical weathered dock rail framing behind the rod
     val deckHalfW = size.width * 0.24f
     val deckTopY = size.height * 0.895f
@@ -918,12 +927,12 @@ private fun DrawScope.drawDockAndRod(rodPath: Path, rodBase: Offset, rodTip: Off
     )
     drawPath(
         path = rodPath,
-        color = Color(0xFF2B1B12),
+        color = wrap,
         style = Stroke(width = 10f, cap = StrokeCap.Round)
     )
     drawPath(
         path = rodPath,
-        color = Color(0xFFC48B52),
+        color = body,
         style = Stroke(width = 6f, cap = StrokeCap.Round)
     )
     drawCircle(

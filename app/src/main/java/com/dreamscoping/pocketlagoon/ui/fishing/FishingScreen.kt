@@ -151,6 +151,8 @@ fun FishingScreen(
             lineTension = uiState.lineTension,
             isFishSurging = uiState.isFishSurging,
             engagedShadowId = uiState.engagedShadowId,
+            bobberStyle = uiState.prefs.equippedBobber,
+            rodSkin = uiState.prefs.equippedRodSkin,
             onWaterDragStart = onWaterDragStart,
             onWaterDragMove = onWaterDragMove,
             onWaterDragDrop = onWaterDragDrop,

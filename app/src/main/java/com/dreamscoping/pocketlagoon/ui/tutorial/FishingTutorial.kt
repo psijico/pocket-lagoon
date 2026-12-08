@@ -5,7 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +61,9 @@ enum class TutorialStep(val title: String, val body: String) {
 data class TutorialProgress(
     val step: TutorialStep = TutorialStep.CAST,
     val retryTip: String? = null,
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    /** False on a first play, where the tutorial is required; replays from the Dock can be skipped. */
+    val skippable: Boolean = true
 )
 
 object FishingTutorial {
@@ -84,7 +88,7 @@ object FishingTutorial {
             to == FishingPhase.IDLE || to == FishingPhase.CASTING -> current.retryTip
             else -> null
         }
-        return TutorialProgress(step = stepFor(to), retryTip = retryTip)
+        return current.copy(step = stepFor(to), retryTip = retryTip)
     }
 }
 
@@ -139,8 +143,13 @@ fun TutorialCoachCard(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onSkip) {
-                    Text("Skip", color = Color(0xFFBFDDE6))
+                if (progress.skippable) {
+                    TextButton(onClick = onSkip) {
+                        Text("Skip", color = Color(0xFFBFDDE6))
+                    }
+                } else {
+                    // Keeps the header height steady without offering a way out
+                    Spacer(modifier = Modifier.height(40.dp))
                 }
             }
             progress.retryTip?.let { tip ->

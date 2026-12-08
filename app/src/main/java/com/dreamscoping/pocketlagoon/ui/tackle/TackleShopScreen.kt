@@ -59,6 +59,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import com.dreamscoping.pocketlagoon.data.Cosmetic
+import com.dreamscoping.pocketlagoon.data.CosmeticSlot
 import androidx.compose.ui.unit.dp
 import com.dreamscoping.pocketlagoon.data.DepthZone
 import com.dreamscoping.pocketlagoon.data.GamePrefs
@@ -102,10 +108,10 @@ private enum class StoreCategory(
         summary = "Upgraded rods boost Rare/Trophy luck, line tolerance & reel speed"
     ),
     THEMES(
-        label = "Themes",
+        label = "Style",
         icon = Icons.Rounded.Palette,
         accent = Color(0xFFFF8A65),
-        summary = "Home Screen Tank Widget styles unlocked with Trophy Tokens"
+        summary = "Tank themes, bobbers, rod finishes & tank decor • Paid with Trophy Tokens from releasing Uncommon+ fish and daily goals"
     )
 }
 
@@ -131,6 +137,7 @@ fun TackleShopScreen(
     isTrapFull: Boolean,
     statusMessage: String?,
     onUnlockOrEquipWidgetTheme: (WidgetTheme) -> Unit,
+    onUnlockOrEquipCosmetic: (Cosmetic) -> Unit,
     onBuyOrEquipRod: (RodItem) -> Unit,
     onEquipTackle: (LureItem) -> Unit,
     onBuyNaturalBaitPack: (LureItem) -> Unit,
@@ -581,6 +588,15 @@ fun TackleShopScreen(
                             }
                         }
                     }
+                    CosmeticSlot.entries.forEach { slot ->
+                        item(key = "cosmetic_${slot.name}") {
+                            CosmeticSlotSection(
+                                slot = slot,
+                                prefs = prefs,
+                                onSelect = onUnlockOrEquipCosmetic
+                            )
+                        }
+                    }
                 }
             }
 
@@ -972,6 +988,107 @@ private fun RodStoreCard(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text("${rod.costCoins}c", fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
+/** One row of swatches per cosmetic slot; tap to buy (tokens) or equip. */
+@Composable
+private fun CosmeticSlotSection(
+    slot: CosmeticSlot,
+    prefs: GamePrefs,
+    onSelect: (Cosmetic) -> Unit
+) {
+    val equipped = prefs.equipped(slot)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Text(
+            text = slot.label,
+            style = MaterialTheme.typography.titleSmall,
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            text = slot.blurb,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFB9D4DC)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Cosmetic.inSlot(slot).forEach { item ->
+                val owned = item in prefs.unlockedCosmetics
+                val selected = item == equipped
+                val canAfford = prefs.trophyTokens >= item.tokenCost
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x55102A36))
+                        .border(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) SunsetGold else Color(0x33FFFFFF),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable(onClick = { onSelect(item) })
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                ) {
+                    CosmeticSwatch(item)
+                    Text(
+                        text = item.displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when {
+                            selected -> "In use"
+                            owned -> "Use"
+                            else -> "${item.tokenCost} T"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            selected -> SunsetGold
+                            owned -> MintRipple
+                            canAfford -> MintRipple
+                            else -> Color(0xFF8FA9B3)
+                        },
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A small preview: half-and-half bobber, striped rod, or decor colour dots. */
+@Composable
+private fun CosmeticSwatch(item: Cosmetic) {
+    val primary = Color(item.primary)
+    val secondary = Color(item.secondary)
+    Canvas(modifier = Modifier.size(34.dp)) {
+        val c = center
+        val r = size.minDimension * 0.42f
+        when (item.slot) {
+            CosmeticSlot.BOBBER -> {
+                drawArc(primary, 180f, 180f, true, topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2))
+                drawArc(secondary, 0f, 180f, true, topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2))
+            }
+            CosmeticSlot.ROD -> {
+                drawLine(secondary, Offset(c.x - r, c.y + r), Offset(c.x + r, c.y - r), strokeWidth = r * 0.55f, cap = StrokeCap.Round)
+                drawLine(primary, Offset(c.x - r, c.y + r), Offset(c.x + r, c.y - r), strokeWidth = r * 0.32f, cap = StrokeCap.Round)
+            }
+            CosmeticSlot.TANK -> {
+                drawCircle(Color(0xFF1E5D72), radius = r)
+                if (!item.isFree) {
+                    drawCircle(primary, radius = r * 0.42f, center = Offset(c.x - r * 0.3f, c.y + r * 0.25f))
+                    drawCircle(secondary, radius = r * 0.3f, center = Offset(c.x + r * 0.35f, c.y + r * 0.35f))
                 }
             }
         }

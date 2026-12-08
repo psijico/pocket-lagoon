@@ -55,8 +55,22 @@ data class GamePrefs(
     val widgetTheme: WidgetTheme = WidgetTheme.LIVE_TANK,
     val vibrationsEnabled: Boolean = true,
     /** Spots unlocked before progression was slowed down; they stay open regardless of rank. */
-    val grandfatheredSpots: Set<WaterBody> = emptySet()
+    val grandfatheredSpots: Set<WaterBody> = emptySet(),
+    val soundEnabled: Boolean = true,
+    /** Claimed daily rewards as "yyyy-MM-dd#index" / "yyyy-MM-dd#bonus" (see [DailyGoals]). */
+    val dailyClaims: Set<String> = emptySet(),
+    val masteryClaims: Set<WaterBody> = emptySet(),
+    val unlockedCosmetics: Set<Cosmetic> = Cosmetic.entries.filter { it.isFree }.toSet(),
+    val equippedBobber: Cosmetic = Cosmetic.BOBBER_CLASSIC,
+    val equippedRodSkin: Cosmetic = Cosmetic.ROD_CEDAR,
+    val equippedTankDecor: Cosmetic = Cosmetic.TANK_BARE
 ) {
+    fun equipped(slot: CosmeticSlot): Cosmetic = when (slot) {
+        CosmeticSlot.BOBBER -> equippedBobber
+        CosmeticSlot.ROD -> equippedRodSkin
+        CosmeticSlot.TANK -> equippedTankDecor
+    }
+
     val anglerRank: Int
         get() = computeAnglerRank(anglerXp)
 
@@ -523,14 +537,89 @@ class GamePrefsRepository(
             trapLastCollectedMs = prefs[KEY_TRAP_LAST_COLLECTED_MS] ?: 0L,
             widgetTheme = widgetTheme,
             vibrationsEnabled = prefs[KEY_VIBRATIONS_ENABLED] ?: true,
-            grandfatheredSpots = grandfatheredSpots
+            grandfatheredSpots = grandfatheredSpots,
+            soundEnabled = prefs[KEY_SOUND_ENABLED] ?: true,
+            dailyClaims = prefs[KEY_DAILY_CLAIMS].orEmpty(),
+            masteryClaims = prefs[KEY_MASTERY_CLAIMS].orEmpty()
+                .mapNotNull { name -> WaterBody.entries.firstOrNull { it.name == name } }
+                .toSet(),
+            unlockedCosmetics = Cosmetic.entries.filter { it.isFree || it.name in prefs[KEY_UNLOCKED_COSMETICS].orEmpty() }.toSet(),
+            equippedBobber = equippedCosmetic(prefs, CosmeticSlot.BOBBER),
+            equippedRodSkin = equippedCosmetic(prefs, CosmeticSlot.ROD),
+            equippedTankDecor = equippedCosmetic(prefs, CosmeticSlot.TANK)
         )
+    }
+
+    /** Falls back to the slot's free item if the stored one isn't owned. */
+    private fun equippedCosmetic(prefs: Preferences, slot: CosmeticSlot): Cosmetic {
+        val stored = Cosmetic.fromStoredName(prefs[cosmeticKey(slot)], slot)
+        val owned = stored.isFree || stored.name in prefs[KEY_UNLOCKED_COSMETICS].orEmpty()
+        return if (owned) stored else Cosmetic.defaultFor(slot)
     }
 
     suspend fun setVibrationsEnabled(enabled: Boolean) {
         editPrefs { prefs ->
             prefs[KEY_VIBRATIONS_ENABLED] = enabled
         }
+    }
+
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        editPrefs { prefs ->
+            prefs[KEY_SOUND_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * Pays a daily-goal or daily-bonus reward once per [claimKey]. Returns false if it was already
+     * claimed (double taps, retries), in which case nothing is paid.
+     */
+    suspend fun claimDailyReward(claimKey: String, coins: Int, tokens: Int, today: java.time.LocalDate): Boolean {
+        var paid = false
+        editPrefs { prefs ->
+            val claims = prefs[KEY_DAILY_CLAIMS].orEmpty()
+            if (claimKey !in claims) {
+                prefs[KEY_DAILY_CLAIMS] = DailyGoals.pruneClaims(claims + claimKey, today)
+                prefs[KEY_COINS] = (prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS) + coins
+                prefs[KEY_TROPHY_TOKENS] = (prefs[KEY_TROPHY_TOKENS] ?: 0) + tokens
+                paid = true
+            }
+        }
+        return paid
+    }
+
+    /** One-time mastery reward for [spot]; false if already claimed. */
+    suspend fun claimSpotMastery(spot: WaterBody, coins: Int, tokens: Int): Boolean {
+        var paid = false
+        editPrefs { prefs ->
+            val claims = prefs[KEY_MASTERY_CLAIMS].orEmpty()
+            if (spot.name !in claims) {
+                prefs[KEY_MASTERY_CLAIMS] = claims + spot.name
+                prefs[KEY_COINS] = (prefs[KEY_COINS] ?: GamePrefs.DEFAULT_STARTING_COINS) + coins
+                prefs[KEY_TROPHY_TOKENS] = (prefs[KEY_TROPHY_TOKENS] ?: 0) + tokens
+                paid = true
+            }
+        }
+        return paid
+    }
+
+    /** Equips an owned cosmetic, or buys it with tokens first. */
+    suspend fun unlockOrEquipCosmetic(item: Cosmetic): Boolean {
+        var success = false
+        editPrefs { prefs ->
+            val owned = prefs[KEY_UNLOCKED_COSMETICS].orEmpty()
+            val tokens = prefs[KEY_TROPHY_TOKENS] ?: 0
+            when {
+                item.isFree || item.name in owned -> success = true
+                tokens >= item.tokenCost -> {
+                    prefs[KEY_TROPHY_TOKENS] = tokens - item.tokenCost
+                    prefs[KEY_UNLOCKED_COSMETICS] = owned + item.name
+                    success = true
+                }
+            }
+            if (success) prefs[cosmeticKey(item.slot)] = item.name
+        }
+        if (success && item.slot == CosmeticSlot.TANK) refreshWidget()
+        return success
     }
 
     private fun decodeBaitCounts(raw: Set<String>?): Map<String, Int> {
@@ -570,5 +659,18 @@ class GamePrefsRepository(
         private val KEY_WIDGET_THEME = stringPreferencesKey("widget_theme")
         private val KEY_VIBRATIONS_ENABLED = booleanPreferencesKey("vibrations_enabled")
         private val KEY_GRANDFATHERED_SPOTS = stringSetPreferencesKey("grandfathered_spots")
+        private val KEY_SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        private val KEY_DAILY_CLAIMS = stringSetPreferencesKey("daily_claims")
+        private val KEY_MASTERY_CLAIMS = stringSetPreferencesKey("mastery_claims")
+        private val KEY_UNLOCKED_COSMETICS = stringSetPreferencesKey("unlocked_cosmetics")
+        private val KEY_EQUIPPED_BOBBER = stringPreferencesKey("equipped_bobber")
+        private val KEY_EQUIPPED_ROD_SKIN = stringPreferencesKey("equipped_rod_skin")
+        private val KEY_EQUIPPED_TANK_DECOR = stringPreferencesKey("equipped_tank_decor")
+
+        private fun cosmeticKey(slot: CosmeticSlot) = when (slot) {
+            CosmeticSlot.BOBBER -> KEY_EQUIPPED_BOBBER
+            CosmeticSlot.ROD -> KEY_EQUIPPED_ROD_SKIN
+            CosmeticSlot.TANK -> KEY_EQUIPPED_TANK_DECOR
+        }
     }
 }

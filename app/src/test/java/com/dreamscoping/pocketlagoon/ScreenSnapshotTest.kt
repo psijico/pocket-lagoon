@@ -84,7 +84,8 @@ class ScreenSnapshotTest {
                 rarity = species.rarity,
                 waterBody = species.nativeBiomes.first(),
                 lureId = species.preferredLureId,
-                caughtAtEpochMs = 1_796_000_000_000L - i * 3_600_000L,
+                // A few from today so the Dock's daily goals show progress
+                caughtAtEpochMs = if (i < 4) System.currentTimeMillis() - i * 60_000L else 1_796_000_000_000L - i * 3_600_000L,
                 isPinnedToWidget = i == 0,
                 isInLocker = i == 1 || i == 2,
                 coinValue = species.baseCoinValue,
@@ -138,8 +139,9 @@ class ScreenSnapshotTest {
         render {
             HomeMenuScreen(
                 uiState = uiState(), onStartFishing = {}, onSelectLocationAndFish = {}, onOpenStore = {},
-                onOpenTrophyRoom = {}, onEquipTackle = {}, onBuyOrEquipRod = {}, onDigForFreeWorms = {},
-                onCollectTrap = {}, onToggleVibrations = {}, onReplayTutorial = {}
+                onOpenTrophyRoom = {}, onDigForFreeWorms = {}, onCollectTrap = {}, onToggleVibrations = {},
+                onToggleSound = {}, onClaimDailyGoal = {}, onClaimDailyBonus = {}, onClaimMastery = {},
+                onReplayTutorial = {}
             )
         }
         compose.onRoot().save("dock")
@@ -150,7 +152,7 @@ class ScreenSnapshotTest {
         render {
             TackleShopScreen(
                 prefs = prefs, isTrapFull = false, statusMessage = "Bought 10 Live Shrimp",
-                onUnlockOrEquipWidgetTheme = {}, onBuyOrEquipRod = {}, onEquipTackle = {}, onBuyNaturalBaitPack = {},
+                onUnlockOrEquipWidgetTheme = {}, onUnlockOrEquipCosmetic = {}, onBuyOrEquipRod = {}, onEquipTackle = {}, onBuyNaturalBaitPack = {},
                 onBuyOrReplaceArtificialLure = {}, onDigForFreeWorms = {}, onCollectTrap = {}
             )
         }
@@ -159,7 +161,7 @@ class ScreenSnapshotTest {
         compose.onRoot().save("store_lures")
         compose.onNodeWithText("Rods").performClick()
         compose.onRoot().save("store_rods")
-        compose.onNodeWithText("Themes").performClick()
+        compose.onNodeWithText("Style").performClick()
         compose.onRoot().save("store_themes")
     }
 

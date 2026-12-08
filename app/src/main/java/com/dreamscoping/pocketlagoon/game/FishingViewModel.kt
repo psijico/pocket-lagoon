@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.dreamscoping.pocketlagoon.data.CatchDisposition
 import com.dreamscoping.pocketlagoon.data.CatchRepository
+import com.dreamscoping.pocketlagoon.data.Cosmetic
+import com.dreamscoping.pocketlagoon.data.DailyGoals
+import com.dreamscoping.pocketlagoon.data.DailyGoalsState
 import com.dreamscoping.pocketlagoon.data.FishCatchEntity
+import com.dreamscoping.pocketlagoon.data.SpotMastery
 import com.dreamscoping.pocketlagoon.data.GamePrefs
 import com.dreamscoping.pocketlagoon.data.GamePrefsRepository
 import com.dreamscoping.pocketlagoon.data.LureItem
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.sin
 import kotlin.random.Random
@@ -121,8 +126,9 @@ class FishingViewModel(
     private val _uiState = MutableStateFlow(FishingUiState())
     val uiState: StateFlow<FishingUiState> = _uiState.asStateFlow()
 
-    private val _hapticEvents = MutableSharedFlow<HapticCue>(extraBufferCapacity = 24)
-    val hapticEvents: SharedFlow<HapticCue> = _hapticEvents.asSharedFlow()
+    /** Game feedback moments; the UI turns each into a vibration and/or a sound per the player's settings. */
+    private val _feedbackEvents = MutableSharedFlow<HapticCue>(extraBufferCapacity = 24)
+    val feedbackEvents: SharedFlow<HapticCue> = _feedbackEvents.asSharedFlow()
 
     // Paused until the Fish screen reports it is visible; see setFishingScreenActive.
     private val screenActive = MutableStateFlow(false)
@@ -153,18 +159,83 @@ class FishingViewModel(
     }
 
     private fun emitHaptic(cue: HapticCue) {
-        if (_uiState.value.prefs.vibrationsEnabled) {
-            _hapticEvents.tryEmit(cue)
-        }
+        _feedbackEvents.tryEmit(cue)
     }
 
     fun setVibrationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefsRepository.setVibrationsEnabled(enabled)
-            if (enabled) {
-                _hapticEvents.tryEmit(HapticCue.UI_TAP)
-            }
+            emitHaptic(HapticCue.UI_TAP)
             postStatusMessage(if (enabled) "Vibrations ON" else "Vibrations OFF")
+        }
+    }
+
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepository.setSoundEnabled(enabled)
+            emitHaptic(HapticCue.UI_TAP)
+            postStatusMessage(if (enabled) "Sound ON" else "Sound OFF")
+        }
+    }
+
+    fun dailyGoalsState(today: LocalDate = DailyGoals.today()): DailyGoalsState {
+        val state = _uiState.value
+        return DailyGoals.state(today, state.catches, state.prefs.dailyClaims)
+    }
+
+    fun claimDailyGoal(index: Int) {
+        val today = DailyGoals.today()
+        val status = dailyGoalsState(today).goals.getOrNull(index) ?: return
+        if (!status.canClaim) return
+        viewModelScope.launch {
+            if (prefsRepository.claimDailyReward(DailyGoals.goalClaimKey(today, index), status.goal.rewardCoins, 0, today)) {
+                emitHaptic(HapticCue.CATCH_SUCCESS)
+                postStatusMessage("Goal done! +${status.goal.rewardCoins}c")
+            }
+        }
+    }
+
+    fun claimDailyBonus() {
+        val today = DailyGoals.today()
+        val state = dailyGoalsState(today)
+        if (!state.canClaimBonus) return
+        val tokens = state.bonusTokens
+        viewModelScope.launch {
+            if (prefsRepository.claimDailyReward(DailyGoals.bonusClaimKey(today), 0, tokens, today)) {
+                emitHaptic(HapticCue.CATCH_SUCCESS)
+                postStatusMessage("All goals done! +$tokens Trophy Token${if (tokens == 1) "" else "s"}")
+            }
+        }
+    }
+
+    fun claimSpotMastery(spot: WaterBody) {
+        val state = _uiState.value
+        val mastery = SpotMastery.status(spot, state.catches, state.prefs.masteryClaims)
+        if (!mastery.canClaim) return
+        viewModelScope.launch {
+            if (prefsRepository.claimSpotMastery(spot, mastery.rewardCoins, mastery.rewardTokens)) {
+                emitHaptic(HapticCue.CATCH_SUCCESS)
+                postStatusMessage("${spot.displayName} mastered! +${mastery.rewardCoins}c, +${mastery.rewardTokens} Tokens")
+            }
+        }
+    }
+
+    fun unlockOrEquipCosmetic(item: Cosmetic) {
+        val prefs = _uiState.value.prefs
+        val owned = item in prefs.unlockedCosmetics
+        viewModelScope.launch {
+            val ok = prefsRepository.unlockOrEquipCosmetic(item)
+            when {
+                ok && owned -> {
+                    emitHaptic(HapticCue.UI_TAP)
+                    postStatusMessage("Now using ${item.displayName}")
+                }
+                ok -> {
+                    emitHaptic(HapticCue.CATCH_SUCCESS)
+                    postStatusMessage("Unlocked ${item.displayName}!")
+                }
+                else -> postStatusMessage("Need ${item.tokenCost - prefs.trophyTokens} more Trophy Tokens")
+            }
         }
     }
 
