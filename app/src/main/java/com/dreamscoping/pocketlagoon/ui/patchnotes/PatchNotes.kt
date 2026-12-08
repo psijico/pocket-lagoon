@@ -17,6 +17,22 @@ data class ReleaseNotes(
 object PatchNotes {
     val releases: List<ReleaseNotes> = listOf(
         ReleaseNotes(
+            versionCode = 5,
+            versionName = "1.3.0",
+            title = "Living fish & a longer journey",
+            notes = listOf(
+                "Every fish has been redrawn: proper fins with rays, real tail shapes, natural colouring, scales and lifelike eyes.",
+                "Fish shadows in the water now show each species' real outline and kick their tails as they swim.",
+                "Your home-screen tank is alive: the pinned fish swims in place, with bubbles. Big catches like sharks no longer cover the caption.",
+                "Choosing bait is simpler: one button shows what's on your line; tap it for every bait sorted from top-water to bottom.",
+                "Each fishing spot now tells you its best baits, on the Dock, in the Store and in the bait picker (★ Best here).",
+                "Your equipped gear is listed first on the Dock and in the Store.",
+                "Ranks take more XP as you climb, and spots open at ranks 4, 7, 10, 13 and 16. Spots you've already unlocked stay unlocked.",
+                "Trophy Room tidy-up: all four filters fit on screen, bigger fish pictures, and cleaner cards.",
+                "Clearer Store descriptions (no more \"Catches Tiers 1–1\")."
+            )
+        ),
+        ReleaseNotes(
             versionCode = 4,
             versionName = "1.2.0",
             title = "Learn to fish & a tidier Dock",
