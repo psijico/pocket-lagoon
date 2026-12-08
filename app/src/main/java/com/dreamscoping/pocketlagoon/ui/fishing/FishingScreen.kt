@@ -59,7 +59,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -107,6 +109,7 @@ fun FishingScreen(
     uiState: FishingUiState,
     onCastPressStart: () -> Unit,
     onCastPressRelease: () -> Unit,
+    onCastPressCancel: () -> Unit,
     onCastAngleDelta: (Float) -> Unit,
     onWaterDragStart: (Float, Float) -> Unit,
     onWaterDragMove: (Float, Float) -> Unit,
@@ -147,6 +150,7 @@ fun FishingScreen(
             catchProgress = uiState.catchProgress,
             lineTension = uiState.lineTension,
             isFishSurging = uiState.isFishSurging,
+            engagedShadowId = uiState.engagedShadowId,
             onWaterDragStart = onWaterDragStart,
             onWaterDragMove = onWaterDragMove,
             onWaterDragDrop = onWaterDragDrop,
@@ -170,7 +174,8 @@ fun FishingScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left Pill: Active Spot (tap to change location on Dock)
+                // Left Pill: Active Spot (tap to change location on Dock, only between casts)
+                val canSwitchSpot = uiState.phase == FishingPhase.IDLE
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xC20D2836),
@@ -179,9 +184,7 @@ fun FishingScreen(
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
                         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
-                        .clickable {
-                            if (uiState.phase == FishingPhase.IDLE) onOpenMenu()
-                        }
+                        .clickable(enabled = canSwitchSpot, role = Role.Button, onClick = onOpenMenu)
                 ) {
                     Row(
                         modifier = Modifier
@@ -205,6 +208,14 @@ fun FishingScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        if (canSwitchSpot) {
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = "Change fishing spot",
+                                tint = Color(0xFFA7CBD6),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -350,7 +361,8 @@ fun FishingScreen(
                         onAngleDelta = onCastAngleDelta,
                         onOpenTacklePicker = { showQuickTacklePicker = true },
                         onPressStart = onCastPressStart,
-                        onPressRelease = onCastPressRelease
+                        onPressRelease = onCastPressRelease,
+                        onPressCancel = onCastPressCancel
                     )
                 }
 
@@ -425,9 +437,15 @@ private fun CastControlHud(
     onAngleDelta: (Float) -> Unit,
     onOpenTacklePicker: () -> Unit,
     onPressStart: () -> Unit,
-    onPressRelease: () -> Unit
+    onPressRelease: () -> Unit,
+    onPressCancel: () -> Unit
 ) {
     val prefs = uiState.prefs
+    // The gesture loop outlives recompositions, so always call the latest callbacks
+    val currentOnPressStart by rememberUpdatedState(onPressStart)
+    val currentOnAngleDelta by rememberUpdatedState(onAngleDelta)
+    val currentOnPressRelease by rememberUpdatedState(onPressRelease)
+    val currentOnPressCancel by rememberUpdatedState(onPressCancel)
     val angleDeg = (castAngle.coerceIn(-1f, 1f) * 45f).roundToInt()
     val angleLabel = when {
         abs(angleDeg) <= 2 -> "CENTER (0°)"
@@ -570,17 +588,27 @@ private fun CastControlHud(
 
             isDraggingBobber -> {
                 val distFt = FishingEngine.computeCastDistanceFeet(dragTargetYNorm)
-                val zoneLabel = FishingEngine.depthZoneForYNorm(dragTargetYNorm).displayName
+                val dropZone = FishingEngine.depthZoneForYNorm(dragTargetYNorm)
+                val baitZone = uiState.equippedLure.depthZone
+                // Warn (coral) when the drop depth doesn't match where the bait fishes
+                val isDepthMismatch = dropZone != baitZone
+                val accent = if (isDepthMismatch) CoralBobber else SunsetGold
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xE00E2A36),
-                    modifier = Modifier.border(1.5.dp, SunsetGold, CircleShape)
+                    color = if (isDepthMismatch) Color(0xEB3B1816) else Color(0xE00E2A36),
+                    modifier = Modifier.border(1.5.dp, accent, CircleShape)
                 ) {
                     Text(
-                        text = "Drop Bobber • $distFt ft ($zoneLabel)",
+                        text = if (isDepthMismatch) {
+                            "Drop • $distFt ft (${dropZone.displayName}) • bait fishes ${baitZone.displayName}"
+                        } else {
+                            "Drop Bobber • $distFt ft (${dropZone.displayName})"
+                        },
                         style = MaterialTheme.typography.labelLarge,
-                        color = SunsetGold,
+                        color = if (isDepthMismatch) Color(0xFFFFC5B3) else SunsetGold,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
                     )
                 }
@@ -653,24 +681,31 @@ private fun CastControlHud(
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        onPressStart()
+                        currentOnPressStart()
                         var lastX = down.position.x
                         val dragSpanPx = (size.width * 0.42f).coerceAtLeast(120f)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
+                        var released = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                val dx = change.position.x - lastX
+                                if (dx != 0f) {
+                                    lastX = change.position.x
+                                    currentOnAngleDelta(dx / dragSpanPx)
+                                }
                                 change.consume()
-                                break
                             }
-                            val dx = change.position.x - lastX
-                            if (dx != 0f) {
-                                lastX = change.position.x
-                                onAngleDelta(dx / dragSpanPx)
-                            }
-                            change.consume()
+                            released = true
+                            currentOnPressRelease()
+                        } finally {
+                            // Gesture cancelled mid-hold (e.g. the HUD left the screen): don't leave the cast charging
+                            if (!released) currentOnPressCancel()
                         }
-                        onPressRelease()
                     }
                 }
         ) {
@@ -856,6 +891,7 @@ private fun ReelingMiniGameHud(
             )
         }
 
+        val currentOnHoldChanged by rememberUpdatedState(onHoldChanged)
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -873,9 +909,13 @@ private fun ReelingMiniGameHud(
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
-                        onHoldChanged(true)
-                        waitForUpOrCancellation()
-                        onHoldChanged(false)
+                        currentOnHoldChanged(true)
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            // Also release if the gesture is torn down, so the reel can't stick on
+                            currentOnHoldChanged(false)
+                        }
                     }
                 }
         ) {
@@ -1178,7 +1218,10 @@ private fun CaughtFishModal(
                     )
                 }
 
-                // Action 3: Keep in Locker (saves coinValue/xpValue/tokenValue for later)
+                // Action 3: Keep in Locker. Pays nothing now; says exactly what each later choice pays
+                val tokenPart = if (fish.releaseTrophyTokens > 0) " +${fish.releaseTrophyTokens}T" else ""
+                val lockerSubtext = "Later: sell +${fish.sellCoins}c +${fish.keepXp} XP, " +
+                    "or release +${fish.releaseXp} XP$tokenPart"
                 Button(
                     onClick = onKeepInLocker,
                     enabled = actionsEnabled,
@@ -1189,19 +1232,29 @@ private fun CaughtFishModal(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(54.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Inventory2,
                         contentDescription = null,
                         tint = SunsetGold,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Keep in Locker  (Stash for Later)",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = "Keep in Locker",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = lockerSubtext,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFCDEAF2),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

@@ -149,7 +149,7 @@ class ScreenSnapshotTest {
     fun store() {
         render {
             TackleShopScreen(
-                prefs = prefs, isTrapFull = false, trapRemainingFormatted = "2h 5m", onSelectSpot = {},
+                prefs = prefs, isTrapFull = false, statusMessage = "Bought 10 Live Shrimp",
                 onUnlockOrEquipWidgetTheme = {}, onBuyOrEquipRod = {}, onEquipTackle = {}, onBuyNaturalBaitPack = {},
                 onBuyOrReplaceArtificialLure = {}, onDigForFreeWorms = {}, onCollectTrap = {}
             )
@@ -179,7 +179,7 @@ class ScreenSnapshotTest {
     fun fishingWithTutorialAndBaitPicker() {
         render {
             FishingScreen(
-                uiState = uiState(), onCastPressStart = {}, onCastPressRelease = {}, onCastAngleDelta = {},
+                uiState = uiState(), onCastPressStart = {}, onCastPressRelease = {}, onCastPressCancel = {}, onCastAngleDelta = {},
                 onWaterDragStart = { _, _ -> }, onWaterDragMove = { _, _ -> }, onWaterDragDrop = {}, onWaterDragCancel = {},
                 onCancelWaiting = {}, onHookTap = {}, onReelHoldChanged = {}, onTogglePinOnKeep = {}, onSellCatch = {},
                 onCatchAndRelease = {}, onKeepInLocker = {}, onCollectTrap = {}, onEquipTackle = {}, onOpenMenu = {},
@@ -198,7 +198,7 @@ class ScreenSnapshotTest {
         render {
             FishingScreen(
                 uiState = uiState(FishingPhase.CAUGHT_MODAL).copy(activeFish = fish), onCastPressStart = {},
-                onCastPressRelease = {}, onCastAngleDelta = {}, onWaterDragStart = { _, _ -> }, onWaterDragMove = { _, _ -> },
+                onCastPressRelease = {}, onCastPressCancel = {}, onCastAngleDelta = {}, onWaterDragStart = { _, _ -> }, onWaterDragMove = { _, _ -> },
                 onWaterDragDrop = {}, onWaterDragCancel = {}, onCancelWaiting = {}, onHookTap = {}, onReelHoldChanged = {},
                 onTogglePinOnKeep = {}, onSellCatch = {}, onCatchAndRelease = {}, onKeepInLocker = {}, onCollectTrap = {},
                 onEquipTackle = {}, onOpenMenu = {}, onOpenTackle = {}

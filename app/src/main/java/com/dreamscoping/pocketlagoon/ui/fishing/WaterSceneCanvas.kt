@@ -17,12 +17,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -46,6 +50,9 @@ import com.dreamscoping.pocketlagoon.game.FishAnatomy
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
 import com.dreamscoping.pocketlagoon.game.FishingEngine
 import com.dreamscoping.pocketlagoon.game.FishingPhase
+import com.dreamscoping.pocketlagoon.game.ShadowBehavior
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -53,6 +60,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val ShadowSilhouetteColor = Color(0xFF1B2228)
+private val DEPTH_DRAW_ORDER = listOf(DepthZone.BOTTOM, DepthZone.MID_COLUMN, DepthZone.SURFACE)
+private val AIM_TICK_ANGLES_DEG = doubleArrayOf(-45.0, 0.0, 45.0)
+
+private data class LoadedBiomeBitmaps(
+    val bg: ImageBitmap? = null,
+    val depthOverlay: ImageBitmap? = null,
+    val foreProps: ImageBitmap? = null
+)
 
 private data class SpotPalette(
     val skyTop: Color,
@@ -164,6 +179,7 @@ fun WaterSceneCanvas(
     catchProgress: Float,
     lineTension: Float,
     isFishSurging: Boolean,
+    engagedShadowId: Long? = null,
     onWaterDragStart: (Float, Float) -> Unit = { _, _ -> },
     onWaterDragMove: (Float, Float) -> Unit = { _, _ -> },
     onWaterDragDrop: () -> Unit = {},
@@ -215,26 +231,53 @@ fun WaterSceneCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
-
-    val context = LocalContext.current
-    val biomeAssets = remember(waterBody) { VisualAssetRegistry.biomeLayers(waterBody) }
-    val bgBitmap = remember(biomeAssets.backgroundRes) {
-        FishSpriteRenderer.decodeSampledBitmap(
-            context.resources, biomeAssets.backgroundRes, 540, 960, Bitmap.Config.RGB_565
-        )?.asImageBitmap()
-    }
-    val depthOverlayBitmap = remember(biomeAssets.waterDepthOverlayRes) {
-        FishSpriteRenderer.decodeSampledBitmap(
-            context.resources, biomeAssets.waterDepthOverlayRes, 540, 960, Bitmap.Config.ARGB_8888
-        )?.asImageBitmap()
-    }
-    val forePropsBitmap = remember(biomeAssets.forePropsRes) {
-        FishSpriteRenderer.decodeSampledBitmap(
-            context.resources, biomeAssets.forePropsRes, 540, 960, Bitmap.Config.ARGB_8888
-        )?.asImageBitmap()
+    val mismatchBadgePaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFD0BD.toInt()
+            textSize = 30f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
     }
 
-    val palette = paletteFor(waterBody)
+    // Created once rather than every frame (this canvas redraws at animation rate)
+    val zoneDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 14f)) }
+    val dropArcDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 11f)) }
+    val castArcDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 12f)) }
+    val fanDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 10f)) }
+    val sightDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 12f)) }
+    val arcPath = remember { Path() }
+    val linePath = remember { Path() }
+    val rodPath = remember { Path() }
+
+    // The drag gesture below is only restarted on phase changes, so read the latest callbacks
+    val currentOnDragStart by rememberUpdatedState(onWaterDragStart)
+    val currentOnDragMove by rememberUpdatedState(onWaterDragMove)
+    val currentOnDragDrop by rememberUpdatedState(onWaterDragDrop)
+    val currentOnDragCancel by rememberUpdatedState(onWaterDragCancel)
+
+    val context = LocalContext.current.applicationContext
+    // Decode the biome art off the main thread; the palette gradient stands in meanwhile
+    val loadedBitmaps by produceState(initialValue = LoadedBiomeBitmaps(), key1 = waterBody) {
+        value = LoadedBiomeBitmaps()
+        value = withContext(Dispatchers.IO) {
+            val res = context.resources
+            val assets = VisualAssetRegistry.biomeLayers(waterBody)
+            LoadedBiomeBitmaps(
+                bg = FishSpriteRenderer.decodeSampledBitmap(
+                    res, assets.backgroundRes, 540, 960, Bitmap.Config.RGB_565
+                )?.asImageBitmap(),
+                depthOverlay = FishSpriteRenderer.decodeSampledBitmap(
+                    res, assets.waterDepthOverlayRes, 540, 960, Bitmap.Config.ARGB_8888
+                )?.asImageBitmap(),
+                foreProps = FishSpriteRenderer.decodeSampledBitmap(
+                    res, assets.forePropsRes, 540, 960, Bitmap.Config.ARGB_8888
+                )?.asImageBitmap()
+            )
+        }
+    }
+
+    val palette = remember(waterBody) { paletteFor(waterBody) }
 
     Canvas(
         modifier = modifier
@@ -256,25 +299,26 @@ fun WaterSceneCanvas(
                     fun toWaterY(py: Float): Float = ((py - waterTopY) / waterSpanY)
                         .coerceIn(FishingEngine.WATER_MIN_Y_NORM, FishingEngine.WATER_MAX_Y_NORM)
 
-                    onWaterDragStart(toWaterX(down.position.x), toWaterY(down.position.y))
+                    currentOnDragStart(toWaterX(down.position.x), toWaterY(down.position.y))
                     down.consume()
 
                     var dropped = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                dropped = true
+                                break
+                            }
+                            currentOnDragMove(toWaterX(change.position.x), toWaterY(change.position.y))
                             change.consume()
-                            dropped = true
-                            break
                         }
-                        onWaterDragMove(toWaterX(change.position.x), toWaterY(change.position.y))
-                        change.consume()
-                    }
-                    if (dropped) {
-                        onWaterDragDrop()
-                    } else {
-                        onWaterDragCancel()
+                        if (dropped) currentOnDragDrop()
+                    } finally {
+                        // Also runs if the gesture is cancelled, so a drag can never stay armed
+                        if (!dropped) currentOnDragCancel()
                     }
                 }
             }
@@ -288,6 +332,7 @@ fun WaterSceneCanvas(
         val waterSpanY = (waterBottomY - waterTopY).coerceAtLeast(100f)
 
         // --- LAYER 1 & 2: 2.5D Biome Background Art (Sky, Sun, Treeline, Water Depth Base) ---
+        val bgBitmap = loadedBitmaps.bg
         if (bgBitmap != null) {
             drawImage(
                 image = bgBitmap,
@@ -295,7 +340,20 @@ fun WaterSceneCanvas(
                 dstSize = dstFullSize
             )
         } else {
-            drawRect(color = palette.waterMid, size = Size(w, h))
+            // Sky and water gradients while the biome art decodes
+            drawRect(
+                brush = Brush.verticalGradient(listOf(palette.skyTop, palette.skyHorizon), endY = horizonY),
+                size = Size(w, horizonY)
+            )
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(palette.waterFar, palette.waterMid, palette.waterNear),
+                    startY = horizonY,
+                    endY = h
+                ),
+                topLeft = Offset(0f, horizonY),
+                size = Size(w, h - horizonY)
+            )
         }
 
         // Subtle highlight band showing the active tackle's target DepthZone
@@ -311,14 +369,14 @@ fun WaterSceneCanvas(
             start = Offset(0f, zoneTopY),
             end = Offset(w, zoneTopY),
             strokeWidth = 1.5f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 14f))
+            pathEffect = zoneDashEffect
         )
         drawLine(
             color = Color(0x28FFFFFF),
             start = Offset(0f, zoneTopY + zoneHeight),
             end = Offset(w, zoneTopY + zoneHeight),
             strokeWidth = 1.5f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 14f))
+            pathEffect = zoneDashEffect
         )
 
         // Symmetrically centered perspective water shimmer lines
@@ -340,42 +398,49 @@ fun WaterSceneCanvas(
 
         // --- LAYER 3: Active Underwater Dark Fish Silhouettes (4–6 Entities Across 3 Depth Bands) ---
         if (phase != FishingPhase.REELING) {
-            activeShadows.sortedByDescending { it.depthZone.ordinal }.forEach { shadow ->
-                val sx = w * shadow.xNorm
-                val sy = waterTopY + waterSpanY * shadow.yNorm
-                drawAnatomicalShadow(
-                    center = Offset(sx, sy),
-                    bodyShape = shadow.hookedFish.species.bodyShape,
-                    sizeScale = shadow.sizeScale,
-                    facingRight = shadow.facingRight,
-                    alpha = shadow.depthZone.shadowAlpha,
-                    wagPhase = shadow.wagPhase
-                )
-                if (shadow.showQuestionMark) {
-                    drawQuestionIndicator(
-                        position = Offset(sx, sy - 26f * shadow.sizeScale),
-                        textPaint = questionPaint
+            // Deepest first so shallower fish draw on top, without sorting a new list every frame
+            for (zone in DEPTH_DRAW_ORDER) {
+                for (shadow in activeShadows) {
+                    if (shadow.depthZone != zone) continue
+                    val sx = w * shadow.xNorm
+                    val sy = waterTopY + waterSpanY * shadow.yNorm
+                    drawAnatomicalShadow(
+                        center = Offset(sx, sy),
+                        bodyShape = shadow.hookedFish.species.bodyShape,
+                        sizeScale = shadow.sizeScale,
+                        facingRight = shadow.facingRight,
+                        alpha = shadow.depthZone.shadowAlpha,
+                        wagPhase = shadow.wagPhase
                     )
+                    if (shadow.showQuestionMark) {
+                        drawQuestionIndicator(
+                            position = Offset(sx, sy - 26f * shadow.sizeScale),
+                            textPaint = questionPaint
+                        )
+                    }
                 }
             }
         }
 
         // --- LAYER 3.5: 2.5D Water Depth Overlay (Submerged Sunbeams & Depth Glaze) ---
-        if (depthOverlayBitmap != null) {
+        loadedBitmaps.depthOverlay?.let { overlay ->
             drawImage(
-                image = depthOverlayBitmap,
+                image = overlay,
                 dstOffset = IntOffset.Zero,
                 dstSize = dstFullSize
             )
         }
 
         // --- LAYER 3.8: Foreground Parallax Props (Reeds, Cypress/Lily Pads, Mangroves, Pier Pilings) ---
-        if (forePropsBitmap != null) {
-            val parallaxX = (sin(wavePhase * 0.5f) * 6f).roundToInt()
+        loadedBitmaps.foreProps?.let { props ->
+            // Drawn wider than the screen so the sway never uncovers a bare edge
+            val maxParallaxPx = 6f
+            val overscanPx = (maxParallaxPx * 2f).roundToInt()
+            val parallaxX = (sin(wavePhase * 0.5f) * maxParallaxPx).roundToInt()
             drawImage(
-                image = forePropsBitmap,
-                dstOffset = IntOffset(parallaxX, 0),
-                dstSize = dstFullSize
+                image = props,
+                dstOffset = IntOffset(parallaxX - overscanPx / 2, 0),
+                dstSize = IntSize(dstFullSize.width + overscanPx, dstFullSize.height)
             )
         }
 
@@ -441,7 +506,9 @@ fun WaterSceneCanvas(
             drawAimFanGuide(
                 rodBase = rodBase,
                 rodTip = rodTip,
-                aimTarget = aimTarget
+                aimTarget = aimTarget,
+                fanDashEffect = fanDashEffect,
+                sightDashEffect = sightDashEffect
             )
         }
 
@@ -450,36 +517,38 @@ fun WaterSceneCanvas(
             val targetPos = Offset(w * dragTargetXNorm, waterTopY + waterSpanY * dragTargetYNorm)
             val distFt = FishingEngine.computeCastDistanceFeet(dragTargetYNorm)
             val zoneAtDrop = FishingEngine.depthZoneForYNorm(dragTargetYNorm)
+            // Coral instead of gold when the drop depth doesn't suit the bait on the line
+            val isDepthMismatch = zoneAtDrop != targetDepthZone
+            val haloColor = if (isDepthMismatch) Color(0xEEFF8E6E) else Color(0xEEFFE28A)
             val pulseR = 32f + ripplePhase * 18f
 
-            val arcPath = Path().apply {
-                moveTo(rodTip.x, rodTip.y)
-                quadraticTo(
-                    (rodTip.x + targetPos.x) * 0.5f,
-                    (rodTip.y + targetPos.y) * 0.5f - (85f + castPower * 135f),
-                    targetPos.x,
-                    targetPos.y
-                )
-            }
+            arcPath.reset()
+            arcPath.moveTo(rodTip.x, rodTip.y)
+            arcPath.quadraticTo(
+                (rodTip.x + targetPos.x) * 0.5f,
+                (rodTip.y + targetPos.y) * 0.5f - (85f + castPower * 135f),
+                targetPos.x,
+                targetPos.y
+            )
             drawPath(
                 path = arcPath,
-                color = Color(0xE6FFF4D2),
+                color = if (isDepthMismatch) Color(0xE6FFC5B3) else Color(0xE6FFF4D2),
                 style = Stroke(
                     width = 4.2f,
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 11f))
+                    pathEffect = dropArcDashEffect
                 )
             )
 
             // Wide pulsing drop halo (stays clearly visible around the player's fingertip)
             drawOval(
-                color = Color(0xAAFFE28A).copy(alpha = (1f - ripplePhase) * 0.85f),
+                color = haloColor.copy(alpha = (1f - ripplePhase) * 0.85f),
                 topLeft = Offset(targetPos.x - pulseR, targetPos.y - pulseR * 0.44f),
                 size = Size(pulseR * 2f, pulseR * 0.88f),
                 style = Stroke(width = 3.2f)
             )
             drawOval(
-                color = Color(0xEEFFE28A),
+                color = haloColor,
                 topLeft = Offset(targetPos.x - 32f, targetPos.y - 14f),
                 size = Size(64f, 28f),
                 style = Stroke(width = 3.2f)
@@ -491,20 +560,25 @@ fun WaterSceneCanvas(
                 scale = 0.92f
             )
 
-            // Floating cast distance pill above the drop point (kept inside screen bounds)
-            val pillText = "${distFt} ft • ${zoneAtDrop.shortLabel.uppercase()}"
-            val pillW = 186f
+            // Floating cast distance pill above the drop point, sized to its text and kept on screen
+            val pillText = if (isDepthMismatch) {
+                "$distFt ft • ${zoneAtDrop.shortLabel.uppercase()} (bait: ${targetDepthZone.shortLabel})"
+            } else {
+                "$distFt ft • ${zoneAtDrop.shortLabel.uppercase()}"
+            }
+            val badgePaint = if (isDepthMismatch) mismatchBadgePaint else distanceBadgePaint
+            val pillW = (badgePaint.measureText(pillText) + 44f).coerceIn(186f, w - 32f)
             val pillH = 42f
-            val pillX = targetPos.x.coerceIn(pillW * 0.5f + 16f, w - pillW * 0.5f - 16f)
+            val pillX = targetPos.x.coerceIn(pillW * 0.5f + 16f, (w - pillW * 0.5f - 16f).coerceAtLeast(pillW * 0.5f + 16f))
             val pillY = (targetPos.y - 78f).coerceAtLeast(horizonY - 26f)
             drawRoundRect(
-                color = Color(0xD90E2A36),
+                color = if (isDepthMismatch) Color(0xEB3B1816) else Color(0xD90E2A36),
                 topLeft = Offset(pillX - pillW * 0.5f, pillY - pillH * 0.5f),
                 size = Size(pillW, pillH),
                 cornerRadius = CornerRadius(21f, 21f)
             )
             drawRoundRect(
-                color = Color(0xCCFFE28A),
+                color = if (isDepthMismatch) Color(0xDDFF8E6E) else Color(0xCCFFE28A),
                 topLeft = Offset(pillX - pillW * 0.5f, pillY - pillH * 0.5f),
                 size = Size(pillW, pillH),
                 cornerRadius = CornerRadius(21f, 21f),
@@ -514,7 +588,7 @@ fun WaterSceneCanvas(
                 pillText,
                 pillX,
                 pillY + 10f,
-                distanceBadgePaint
+                badgePaint
             )
         }
 
@@ -529,22 +603,21 @@ fun WaterSceneCanvas(
             val inSweetSpot = castPower in 0.65f..0.95f
             val ringColor = if (inSweetSpot) Color(0xDDFFE28A) else Color(0xBB9DF0E4)
 
-            val arcPath = Path().apply {
-                moveTo(rodTip.x, rodTip.y)
-                quadraticTo(
-                    (rodTip.x + targetPos.x) * 0.5f,
-                    (rodTip.y + targetPos.y) * 0.5f - (100f + castPower * 135f),
-                    targetPos.x,
-                    targetPos.y
-                )
-            }
+            arcPath.reset()
+            arcPath.moveTo(rodTip.x, rodTip.y)
+            arcPath.quadraticTo(
+                (rodTip.x + targetPos.x) * 0.5f,
+                (rodTip.y + targetPos.y) * 0.5f - (100f + castPower * 135f),
+                targetPos.x,
+                targetPos.y
+            )
             drawPath(
                 path = arcPath,
                 color = if (inSweetSpot) Color(0xDDFFF3C4) else Color(0xCCDAF8F5),
                 style = Stroke(
                     width = 4f,
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f))
+                    pathEffect = castArcDashEffect
                 )
             )
             // Symmetrical glowing landing target reticle
@@ -571,9 +644,10 @@ fun WaterSceneCanvas(
             phase == FishingPhase.BITING ||
             phase == FishingPhase.REELING
         ) {
-            // Fighting dark silhouette under bobber during REELING
+            // Fighting dark silhouette under bobber during REELING: the shadow that actually bit
             if (phase == FishingPhase.REELING) {
-                val activeShadow = activeShadows.firstOrNull { it.behavior.name == "BITING" }
+                val activeShadow = engagedShadowId?.let { id -> activeShadows.firstOrNull { it.id == id } }
+                    ?: activeShadows.firstOrNull { it.behavior == ShadowBehavior.BITING }
                 val shape = activeShadow?.hookedFish?.species?.bodyShape ?: FishBodyShape.BASS
                 val scale = activeShadow?.sizeScale ?: 1.0f
                 drawAnatomicalShadow(
@@ -626,16 +700,15 @@ fun WaterSceneCanvas(
                 phase == FishingPhase.REELING && lineTension > 0.55f -> Color(0xFFFFD166)
                 else -> Color(0xDCEEF8FF)
             }
-            val linePath = Path().apply {
-                moveTo(rodTip.x, rodTip.y)
-                val slack = if (phase == FishingPhase.WAITING_FOR_BITE) 24f else (1f - lineTension) * 14f
-                quadraticTo(
-                    (rodTip.x + bobberPos.x) * 0.5f,
-                    (rodTip.y + bobberPos.y) * 0.5f + slack,
-                    bobberPos.x,
-                    bobberPos.y - 6f
-                )
-            }
+            val slack = if (phase == FishingPhase.WAITING_FOR_BITE) 24f else (1f - lineTension) * 14f
+            linePath.reset()
+            linePath.moveTo(rodTip.x, rodTip.y)
+            linePath.quadraticTo(
+                (rodTip.x + bobberPos.x) * 0.5f,
+                (rodTip.y + bobberPos.y) * 0.5f + slack,
+                bobberPos.x,
+                bobberPos.y - 6f
+            )
             drawPath(
                 path = linePath,
                 color = lineColor,
@@ -645,7 +718,7 @@ fun WaterSceneCanvas(
             drawBobberSprite(bobberPos, scale = 0.85f)
         }
 
-        drawDockAndRod(rodBase, rodTip)
+        drawDockAndRod(rodPath, rodBase, rodTip)
     }
 }
 
@@ -754,7 +827,9 @@ private fun DrawScope.drawBobberSprite(center: Offset, scale: Float) {
 private fun DrawScope.drawAimFanGuide(
     rodBase: Offset,
     rodTip: Offset,
-    aimTarget: Offset
+    aimTarget: Offset,
+    fanDashEffect: PathEffect,
+    sightDashEffect: PathEffect
 ) {
     // Symmetrical angle compass arc centered directly above the rod base
     val arcRadius = (rodBase.y - rodTip.y).coerceAtLeast(80f) * 1.15f
@@ -768,13 +843,12 @@ private fun DrawScope.drawAimFanGuide(
         style = Stroke(
             width = 2.2f,
             cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f))
+            pathEffect = fanDashEffect
         )
     )
 
     // Symmetrical tick marks at -45°, 0° (center), and +45°
-    val tickAnglesDeg = listOf(-45.0, 0.0, 45.0)
-    tickAnglesDeg.forEach { deg ->
+    for (deg in AIM_TICK_ANGLES_DEG) {
         val rad = Math.toRadians(deg - 90.0)
         val innerR = arcRadius - 6f
         val outerR = arcRadius + if (deg == 0.0) 8f else 5f
@@ -800,7 +874,7 @@ private fun DrawScope.drawAimFanGuide(
         end = aimTarget,
         strokeWidth = 2.6f,
         cap = StrokeCap.Round,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 12f))
+        pathEffect = sightDashEffect
     )
     drawOval(
         color = Color(0x66FFF4D2),
@@ -815,7 +889,7 @@ private fun DrawScope.drawAimFanGuide(
     )
 }
 
-private fun DrawScope.drawDockAndRod(rodBase: Offset, rodTip: Offset) {
+private fun DrawScope.drawDockAndRod(rodPath: Path, rodBase: Offset, rodTip: Offset) {
     // Centered symmetrical weathered dock rail framing behind the rod
     val deckHalfW = size.width * 0.24f
     val deckTopY = size.height * 0.895f
@@ -834,15 +908,14 @@ private fun DrawScope.drawDockAndRod(rodBase: Offset, rodTip: Offset) {
     )
 
     // Symmetrical center-flexing rod (straight when castAngle == 0)
-    val rodPath = Path().apply {
-        moveTo(rodBase.x, rodBase.y)
-        quadraticTo(
-            rodBase.x + (rodTip.x - rodBase.x) * 0.42f,
-            rodBase.y - (rodBase.y - rodTip.y) * 0.58f,
-            rodTip.x,
-            rodTip.y
-        )
-    }
+    rodPath.reset()
+    rodPath.moveTo(rodBase.x, rodBase.y)
+    rodPath.quadraticTo(
+        rodBase.x + (rodTip.x - rodBase.x) * 0.42f,
+        rodBase.y - (rodBase.y - rodTip.y) * 0.58f,
+        rodTip.x,
+        rodTip.y
+    )
     drawPath(
         path = rodPath,
         color = Color(0xFF2B1B12),

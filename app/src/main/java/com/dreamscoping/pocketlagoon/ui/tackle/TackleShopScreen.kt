@@ -39,6 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -126,8 +129,7 @@ private fun storeDepthColor(zone: DepthZone): Color = when (zone) {
 fun TackleShopScreen(
     prefs: GamePrefs,
     isTrapFull: Boolean,
-    trapRemainingFormatted: String,
-    onSelectSpot: (WaterBody) -> Unit,
+    statusMessage: String?,
     onUnlockOrEquipWidgetTheme: (WidgetTheme) -> Unit,
     onBuyOrEquipRod: (RodItem) -> Unit,
     onEquipTackle: (LureItem) -> Unit,
@@ -137,11 +139,6 @@ fun TackleShopScreen(
     onCollectTrap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    @Suppress("UNUSED_VARIABLE")
-    val unusedSpotCallback = onSelectSpot
-    @Suppress("UNUSED_VARIABLE")
-    val unusedTrapRemaining = trapRemainingFormatted
-
     var selectedCategory by remember { mutableStateOf(StoreCategory.BAITS) }
     var selectedDepthFilter by remember { mutableStateOf<DepthZone?>(null) }
 
@@ -317,6 +314,28 @@ fun TackleShopScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Result of the last purchase / equip / trap collection, pinned under the header so it's
+        // visible however far the list is scrolled
+        AnimatedVisibility(visible = statusMessage != null, enter = fadeIn(), exit = fadeOut()) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF1F697D),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                    .border(1.dp, Color(0x8878F7E6), RoundedCornerShape(14.dp))
+            ) {
+                Text(
+                    text = statusMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
 

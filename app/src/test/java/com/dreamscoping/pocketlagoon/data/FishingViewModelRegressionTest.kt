@@ -154,6 +154,21 @@ class FishingViewModelRegressionTest {
         assertFalse(vm.uiState.value.isDraggingBobber)
     }
 
+    @Test fun cancelledCastGestureDropsChargeButNeverCancelsALandedCast() = vmTest {
+        val vm = game()
+        val baitBefore = vm.uiState.value.prefs
+        vm.onCastPressStart(); tick(300)
+        vm.onCastPressCancelled()
+        assertEquals(FishingPhase.IDLE, vm.uiState.value.phase)
+        assertEquals(0f, vm.uiState.value.castPower, 0f)
+        assertEquals(baitBefore, vm.uiState.value.prefs)
+        vm.onCastPressStart(); tick(300)
+        vm.onCastPressRelease()
+        assertEquals(FishingPhase.WAITING_FOR_BITE, vm.uiState.value.phase)
+        vm.onCastPressCancelled()
+        assertEquals(FishingPhase.WAITING_FOR_BITE, vm.uiState.value.phase)
+    }
+
     @Test fun biteAndReelPauseWithoutCatchUpAndHeldReelIsReleased() = vmTest {
         val vm = game(); bite(vm)
         tick(100)

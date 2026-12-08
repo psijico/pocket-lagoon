@@ -460,6 +460,11 @@ class FishingViewModel(
         }
     }
 
+    /** The cast button's gesture was torn down mid-hold: drop the charge instead of casting. */
+    fun onCastPressCancelled() {
+        if (_uiState.value.phase == FishingPhase.CASTING) cancelCastOrWaiting()
+    }
+
     fun cancelCastOrWaiting() {
         val state = _uiState.value
         val phase = state.phase

@@ -180,6 +180,7 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                     uiState = uiState,
                     onCastPressStart = viewModel::onCastPressStart,
                     onCastPressRelease = viewModel::onCastPressRelease,
+                    onCastPressCancel = viewModel::onCastPressCancelled,
                     onCastAngleDelta = viewModel::onCastAngleDelta,
                     onWaterDragStart = viewModel::onWaterDragStart,
                     onWaterDragMove = viewModel::onWaterDragMove,
@@ -219,8 +220,7 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                 TackleShopScreen(
                     prefs = uiState.prefs,
                     isTrapFull = uiState.isTrapFull,
-                    trapRemainingFormatted = uiState.trapRemainingFormatted,
-                    onSelectSpot = viewModel::selectWaterSpot,
+                    statusMessage = uiState.statusMessage,
                     onUnlockOrEquipWidgetTheme = viewModel::unlockOrEquipWidgetTheme,
                     onBuyOrEquipRod = viewModel::buyOrEquipRod,
                     onEquipTackle = viewModel::equipTackle,

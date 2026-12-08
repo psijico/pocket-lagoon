@@ -83,6 +83,9 @@ class TrophyWidget : GlanceAppWidget() {
         // The pinned fish swims in place via a ViewFlipper of pre-rendered frames
         val swimmingFish = if (species != null && variant != null) {
             RemoteViews(context.packageName, R.layout.widget_fish_flipper).apply {
+                // Updates can be re-applied onto the live flipper, where addView appends; without
+                // this the previously pinned fish keeps flipping in alongside the new one.
+                removeAllViews(R.id.fish_flipper)
                 FishSpriteRenderer.renderSwimFrames(species, variant).forEach { frame ->
                     addView(
                         R.id.fish_flipper,

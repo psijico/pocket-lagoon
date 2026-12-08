@@ -28,10 +28,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,10 +43,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -115,6 +120,9 @@ fun TrophyLogScreen(
     modifier: Modifier = Modifier
 ) {
     var activeFilter by rememberSaveable { mutableStateOf(TrophyFilter.ALL) }
+    var dexQuery by rememberSaveable { mutableStateOf("") }
+    var dexSpot by rememberSaveable { mutableStateOf<WaterBody?>(null) }
+    var dexUncaughtOnly by rememberSaveable { mutableStateOf(false) }
     var detailSelection by remember { mutableStateOf<DetailSheetSelection?>(null) }
 
     val catchesBySpecies = remember(catches) { catches.groupBy { it.speciesId } }
@@ -146,11 +154,20 @@ fun TrophyLogScreen(
             TrophyFilter.SPECIES_DEX -> emptyList()
         }
     }
-    val orderedSpeciesDex = remember(bestBySpecies) {
-        SpeciesCatalog.all.sortedWith(
-            compareByDescending<SpeciesDef> { it.id in bestBySpecies }
-                .thenBy { it.commonName }
-        )
+    val orderedSpeciesDex = remember(bestBySpecies, dexQuery, dexSpot, dexUncaughtOnly) {
+        val query = dexQuery.trim()
+        SpeciesCatalog.all
+            .filter { dexSpot == null || dexSpot in it.nativeBiomes }
+            .filter { !dexUncaughtOnly || it.id !in bestBySpecies }
+            .filter {
+                query.isEmpty() ||
+                    it.commonName.contains(query, ignoreCase = true) ||
+                    it.latinName.contains(query, ignoreCase = true)
+            }
+            .sortedWith(
+                compareByDescending<SpeciesDef> { it.id in bestBySpecies }
+                    .thenBy { it.commonName }
+            )
     }
 
     val discoveredCount = bestBySpecies.size
@@ -324,6 +341,29 @@ fun TrophyLogScreen(
             }
 
             if (activeFilter == TrophyFilter.SPECIES_DEX) {
+                item(key = "dex_controls") {
+                    DexControls(
+                        query = dexQuery,
+                        onQueryChange = { dexQuery = it },
+                        spot = dexSpot,
+                        onSpotChange = { dexSpot = it },
+                        uncaughtOnly = dexUncaughtOnly,
+                        onUncaughtOnlyChange = { dexUncaughtOnly = it }
+                    )
+                }
+                if (orderedSpeciesDex.isEmpty()) {
+                    item(key = "dex_empty") {
+                        Text(
+                            text = "No species match. Try another spot or clear the search.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp)
+                        )
+                    }
+                }
                 items(orderedSpeciesDex, key = { it.id }) { species ->
                     val pb = bestBySpecies[species.id]
                     val discoveredMorphIds = discoveredMorphsBySpecies[species.id].orEmpty()
@@ -438,6 +478,95 @@ fun TrophyLogScreen(
                 onClearPinAndClaim = { onConfirmPinnedLockerClaim(null) },
                 onDismiss = onDismissPinnedLockerClaim
             )
+        }
+    }
+}
+
+/** Search plus spot / not-yet-caught filters for the Species Dex. */
+@Composable
+private fun DexControls(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    spot: WaterBody?,
+    onSpotChange: (WaterBody?) -> Unit,
+    uncaughtOnly: Boolean,
+    onUncaughtOnlyChange: (Boolean) -> Unit
+) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = SunsetGold,
+        selectedLabelColor = Color(0xFF1E170B)
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            placeholder = {
+                Text(
+                    text = "Search by name or Latin name",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8AA8B5)
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MintRipple,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            tint = Color(0xFFBBD7E0),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = MintRipple,
+                unfocusedBorderColor = Color(0x44FFFFFF),
+                focusedContainerColor = Color(0xFF102A36),
+                unfocusedContainerColor = Color(0xFF102A36)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            item {
+                FilterChip(
+                    selected = uncaughtOnly,
+                    onClick = { onUncaughtOnlyChange(!uncaughtOnly) },
+                    label = { Text("Not caught yet", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MintRipple,
+                        selectedLabelColor = Color(0xFF0A241E)
+                    )
+                )
+            }
+            item {
+                FilterChip(
+                    selected = spot == null,
+                    onClick = { onSpotChange(null) },
+                    label = { Text("All spots", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+                    colors = chipColors
+                )
+            }
+            items(WaterBody.entries, key = { it.name }) { option ->
+                FilterChip(
+                    selected = spot == option,
+                    onClick = { onSpotChange(if (spot == option) null else option) },
+                    label = { Text(option.displayName, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold) },
+                    colors = chipColors
+                )
+            }
         }
     }
 }
@@ -1173,7 +1302,11 @@ private fun PinnedLockerResolveDialog(
 ) {
     val target = pendingClaim.targetCatch
     val actionTitle = when (pendingClaim.mode) {
-        LockerClaimMode.CASH_IN_COINS -> "Cash In (+${target.coinValue}c)"
+        LockerClaimMode.CASH_IN_COINS -> if (target.keepXpValue > 0) {
+            "Cash In (+${target.coinValue}c, +${target.keepXpValue} XP)"
+        } else {
+            "Cash In (+${target.coinValue}c)"
+        }
         LockerClaimMode.RELEASE_XP_TOKENS -> if (target.tokenValue > 0) {
             "Release (+${target.xpValue} XP, +${target.tokenValue}T)"
         } else {

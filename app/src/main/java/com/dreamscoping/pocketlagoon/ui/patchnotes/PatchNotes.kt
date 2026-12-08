@@ -17,6 +17,22 @@ data class ReleaseNotes(
 object PatchNotes {
     val releases: List<ReleaseNotes> = listOf(
         ReleaseNotes(
+            versionCode = 6,
+            versionName = "1.4.0",
+            title = "Polish pass",
+            notes = listOf(
+                "Fixed: the home-screen tank could flip between your old and new fish after you pinned a different catch. It now shows only the fish you pinned.",
+                "Dragging to drop your bobber turns coral when that depth doesn't suit your bait, and says where the bait fishes.",
+                "The fish fighting under your bobber is now the same one that bit.",
+                "Species Dex: search by name or Latin name, filter by fishing spot, or show only fish you haven't caught yet.",
+                "Keep in Locker now says what it pays later: sell for coins + XP, or release for XP and tokens.",
+                "The Store shows a message when you buy or equip something.",
+                "The spot name on the Fish screen shows a ▾ when you can tap it to change spots.",
+                "Fixed: casting or reeling could stay \"held\" if your finger was interrupted mid-press.",
+                "Smoother lagoon: less work per frame, and spot art loads in the background."
+            )
+        ),
+        ReleaseNotes(
             versionCode = 5,
             versionName = "1.3.0",
             title = "Living fish & a longer journey",
