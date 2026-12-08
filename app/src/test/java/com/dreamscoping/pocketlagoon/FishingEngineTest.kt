@@ -183,9 +183,9 @@ class FishingEngineTest {
             ),
             WidgetTheme.entries.toSet()
         )
-        assertEquals(12, WaterBody.OFFSHORE_REEF_PIER.requiredRank)
-        assertTrue(GamePrefs(anglerXp = 2750).isSpotUnlocked(WaterBody.OFFSHORE_REEF_PIER))
-        assertFalse(GamePrefs(anglerXp = 2500).isSpotUnlocked(WaterBody.OFFSHORE_REEF_PIER))
+        assertEquals(16, WaterBody.OFFSHORE_REEF_PIER.requiredRank)
+        assertTrue(GamePrefs(anglerXp = 13_500).isSpotUnlocked(WaterBody.OFFSHORE_REEF_PIER))
+        assertFalse(GamePrefs(anglerXp = 13_499).isSpotUnlocked(WaterBody.OFFSHORE_REEF_PIER))
 
         val baseTime = 1_000_000L
         val prefs = GamePrefs(trapLastCollectedMs = baseTime)
@@ -268,11 +268,11 @@ class FishingEngineTest {
         assertEquals("bobber_worm", reward1.baitItem.id)
         assertEquals(reward1.baitQuantity, updated1.baitCount("bobber_worm"))
 
-        val rank3Prefs = GamePrefs(coins = 50, anglerXp = 500, baitCounts = emptyMap())
+        val rank3Prefs = GamePrefs(coins = 50, anglerXp = GamePrefs.xpToReachRank(3), baitCounts = emptyMap())
         val (_, reward3) = rank3Prefs.withTrapCollected(nowMs = 500_000L)
         assertEquals("live_minnows", reward3.baitItem.id)
 
-        val rank6Prefs = GamePrefs(coins = 50, anglerXp = 1250, baitCounts = emptyMap())
+        val rank6Prefs = GamePrefs(coins = 50, anglerXp = GamePrefs.xpToReachRank(6), baitCounts = emptyMap())
         val (updated6, reward6) = rank6Prefs.withTrapCollected(nowMs = 500_000L)
         assertEquals("live_shrimp_bait", reward6.baitItem.id)
         assertEquals(reward6.baitQuantity, updated6.baitCount("live_shrimp_bait"))

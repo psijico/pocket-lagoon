@@ -53,18 +53,24 @@ data class GamePrefs(
     val activeSpot: WaterBody = WaterBody.FRESHWATER_CANAL,
     val trapLastCollectedMs: Long = 0L,
     val widgetTheme: WidgetTheme = WidgetTheme.LIVE_TANK,
-    val vibrationsEnabled: Boolean = true
+    val vibrationsEnabled: Boolean = true,
+    /** Spots unlocked before progression was slowed down; they stay open regardless of rank. */
+    val grandfatheredSpots: Set<WaterBody> = emptySet()
 ) {
     val anglerRank: Int
         get() = computeAnglerRank(anglerXp)
 
     val xpIntoCurrentRank: Int
-        get() = anglerXp.coerceAtLeast(0) % XP_PER_RANK
+        get() = anglerXp.coerceAtLeast(0) - xpToReachRank(anglerRank)
+
+    /** XP between the current rank and the next one; grows as the player climbs. */
+    val xpForNextRank: Int
+        get() = xpToReachRank(anglerRank + 1) - xpToReachRank(anglerRank)
 
     val rankProgressFraction: Float
-        get() = (xpIntoCurrentRank.toFloat() / XP_PER_RANK.toFloat()).coerceIn(0f, 1f)
+        get() = (xpIntoCurrentRank.toFloat() / xpForNextRank.toFloat()).coerceIn(0f, 1f)
 
-    fun isSpotUnlocked(spot: WaterBody): Boolean = anglerRank >= spot.requiredRank
+    fun isSpotUnlocked(spot: WaterBody): Boolean = spot in grandfatheredSpots || anglerRank >= spot.requiredRank
 
     fun baitCount(baitId: String): Int = (baitCounts[baitId] ?: 0).coerceAtLeast(0)
 
@@ -139,9 +145,36 @@ data class GamePrefs(
 
     companion object {
         const val DEFAULT_STARTING_COINS = 60
-        const val XP_PER_RANK = 250
 
-        fun computeAnglerRank(xp: Int): Int = (xp.coerceAtLeast(0) / XP_PER_RANK) + 1
+        /** Rank 1 -> 2 costs this much; each later rank costs [XP_PER_RANK_GROWTH] more than the last. */
+        const val BASE_XP_PER_RANK = 200
+        const val XP_PER_RANK_GROWTH = 100
+
+        /** Total XP at which [rank] begins. */
+        fun xpToReachRank(rank: Int): Int {
+            val steps = (rank - 1).coerceAtLeast(0)
+            return BASE_XP_PER_RANK * steps + XP_PER_RANK_GROWTH * steps * (steps - 1) / 2
+        }
+
+        fun computeAnglerRank(xp: Int): Int {
+            val safeXp = xp.coerceAtLeast(0)
+            var rank = 1
+            while (xpToReachRank(rank + 1) <= safeXp) rank++
+            return rank
+        }
+
+        /**
+         * Spots a player had opened under the pre-1.3 curve (flat 250 XP per rank, spots at ranks
+         * 1/3/5/7/9/12). Recorded once so slower progression never re-locks a spot.
+         */
+        fun legacyUnlockedSpots(xp: Int): Set<WaterBody> {
+            val legacyRank = xp.coerceAtLeast(0) / 250 + 1
+            val legacyRequiredRank = mapOf(
+                WaterBody.FRESHWATER_CANAL to 1, WaterBody.LILY_PADS_SWAMP to 3, WaterBody.DEEP_RIVER_SPRINGS to 5,
+                WaterBody.BRACKISH_ESTUARY to 7, WaterBody.GRASS_FLATS to 9, WaterBody.OFFSHORE_REEF_PIER to 12
+            )
+            return WaterBody.entries.filter { legacyRank >= (legacyRequiredRank[it] ?: Int.MAX_VALUE) }.toSet()
+        }
     }
 }
 
@@ -157,6 +190,7 @@ class GamePrefsRepository(
 
     val prefsFlow: Flow<GamePrefs> = flow {
         ensureRoomState()
+        ensureSpotGrandfathering()
         emitAll(dao.observeWallet().filterNotNull().map { mapPreferences(PlayerStateCodec.decode(it)) })
     }
 
@@ -165,6 +199,18 @@ class GamePrefsRepository(
         if (dao.getWallet() != null) return
         val legacy = PlayerStateCodec.encode(legacyReader())
         database.withTransaction { dao.importWallet(legacy) }
+    }
+
+    /** One-time snapshot of spots earned under the old XP curve, taken before any new XP lands. */
+    internal suspend fun ensureSpotGrandfathering() {
+        val wallet = dao.getWallet() ?: return
+        if (PlayerStateCodec.decode(wallet)[KEY_GRANDFATHERED_SPOTS] != null) return
+        editPrefs { prefs ->
+            if (prefs[KEY_GRANDFATHERED_SPOTS] == null) {
+                prefs[KEY_GRANDFATHERED_SPOTS] =
+                    GamePrefs.legacyUnlockedSpots(prefs[KEY_ANGLER_XP] ?: 0).mapTo(HashSet()) { it.name }
+            }
+        }
     }
 
     private suspend fun editPrefs(transform: (MutablePreferences) -> Unit) {
@@ -374,8 +420,7 @@ class GamePrefsRepository(
     suspend fun setActiveSpot(spot: WaterBody): Boolean {
         var changed = false
         editPrefs { prefs ->
-            val rank = GamePrefs.computeAnglerRank(prefs[KEY_ANGLER_XP] ?: 0)
-            if (rank >= spot.requiredRank) {
+            if (mapPreferences(prefs).isSpotUnlocked(spot)) {
                 prefs[KEY_ACTIVE_SPOT] = spot.name
                 changed = true
             }
@@ -433,8 +478,11 @@ class GamePrefsRepository(
         val anglerXp = (prefs[KEY_ANGLER_XP] ?: 0).coerceAtLeast(0)
         val anglerRank = GamePrefs.computeAnglerRank(anglerXp)
 
+        val grandfatheredSpots = prefs[KEY_GRANDFATHERED_SPOTS].orEmpty()
+            .mapNotNull { name -> WaterBody.entries.firstOrNull { it.name == name } }
+            .toSet()
         val storedSpot = WaterBody.fromStoredName(prefs[KEY_ACTIVE_SPOT])
-        val activeSpot = if (anglerRank >= storedSpot.requiredRank) {
+        val activeSpot = if (anglerRank >= storedSpot.requiredRank || storedSpot in grandfatheredSpots) {
             storedSpot
         } else {
             WaterBody.FRESHWATER_CANAL
@@ -474,7 +522,8 @@ class GamePrefsRepository(
             activeSpot = activeSpot,
             trapLastCollectedMs = prefs[KEY_TRAP_LAST_COLLECTED_MS] ?: 0L,
             widgetTheme = widgetTheme,
-            vibrationsEnabled = prefs[KEY_VIBRATIONS_ENABLED] ?: true
+            vibrationsEnabled = prefs[KEY_VIBRATIONS_ENABLED] ?: true,
+            grandfatheredSpots = grandfatheredSpots
         )
     }
 
@@ -520,5 +569,6 @@ class GamePrefsRepository(
         private val KEY_TRAP_LAST_COLLECTED_MS = longPreferencesKey("trap_last_collected_ms")
         private val KEY_WIDGET_THEME = stringPreferencesKey("widget_theme")
         private val KEY_VIBRATIONS_ENABLED = booleanPreferencesKey("vibrations_enabled")
+        private val KEY_GRANDFATHERED_SPOTS = stringSetPreferencesKey("grandfathered_spots")
     }
 }

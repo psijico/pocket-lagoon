@@ -93,35 +93,35 @@ enum class WaterBody(
         displayName = "Lily Pads & Swamp",
         subtitle = "Shaded cypress sloughs hiding pickerel, bowfin & gar",
         timeOfDayLabel = "Shaded Swamp",
-        requiredRank = 3,
+        requiredRank = 4,
         coverSnagBonus = 0.012f
     ),
     DEEP_RIVER_SPRINGS(
         displayName = "Deep River Springs",
         subtitle = "Crystal karst spring runs with river bass, catfish & sturgeon",
         timeOfDayLabel = "Spring Boil",
-        requiredRank = 5,
+        requiredRank = 7,
         coverSnagBonus = 0.004f
     ),
     BRACKISH_ESTUARY(
         displayName = "Brackish Estuary & Mangroves",
         subtitle = "Golden-hour mangrove creeks where fresh & tidal waters mix",
         timeOfDayLabel = "Golden Hour",
-        requiredRank = 7,
+        requiredRank = 10,
         coverSnagBonus = 0.012f
     ),
     GRASS_FLATS(
         displayName = "Grass Flats",
         subtitle = "Sunlit turquoise seagrass shallows with bonefish, seatrout & permit",
         timeOfDayLabel = "High Sun",
-        requiredRank = 9,
+        requiredRank = 13,
         coverSnagBonus = 0.004f
     ),
     OFFSHORE_REEF_PIER(
         displayName = "Offshore Reef & Pier",
         subtitle = "Deep blue pilings & coral ledges for snappers, groupers & pelagics",
         timeOfDayLabel = "Deep Blue",
-        requiredRank = 12,
+        requiredRank = 16,
         coverSnagBonus = 0.014f
     );
 
