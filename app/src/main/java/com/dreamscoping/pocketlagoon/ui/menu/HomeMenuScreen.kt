@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -111,6 +112,9 @@ private val TokenMint = Color(0xFF66FFE0)
 private val SkyBlue = Color(0xFF9EDBFF)
 private val ClaimGold = Color(0xFFFFC94D)
 private val InkDark = Color(0xFF1E170B)
+
+/** Spot art is a tall scene with the horizon ~30% down; wide cards crop around it, not the plain water mid-frame. */
+private val HorizonCrop = BiasAlignment(horizontalBias = 0f, verticalBias = -0.5f)
 
 /**
  * Biome art is decoded once per process off the main thread, so scrolling the Dock never
@@ -491,6 +495,7 @@ private fun CastOffCard(
                 bitmap = art,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = HorizonCrop,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -828,6 +833,7 @@ private fun SpotCard(
                 bitmap = art,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = HorizonCrop,
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (unlocked) 1f else 0.4f)
