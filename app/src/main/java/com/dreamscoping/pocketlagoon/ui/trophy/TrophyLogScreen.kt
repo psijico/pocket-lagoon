@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,6 +118,8 @@ fun TrophyLogScreen(
     onReleaseFromLocker: (FishCatchEntity) -> Unit,
     onConfirmPinnedLockerClaim: (replacementPinCatchId: Long?) -> Unit,
     onDismissPinnedLockerClaim: () -> Unit,
+    focusCatchId: Long? = null,
+    onFocusCatchShown: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeFilter by rememberSaveable { mutableStateOf(TrophyFilter.ALL) }
@@ -124,6 +127,13 @@ fun TrophyLogScreen(
     var dexSpot by rememberSaveable { mutableStateOf<WaterBody?>(null) }
     var dexUncaughtOnly by rememberSaveable { mutableStateOf(false) }
     var detailSelection by remember { mutableStateOf<DetailSheetSelection?>(null) }
+
+    // Opened from the home-screen tank: show that fish's page once its catch has loaded
+    LaunchedEffect(focusCatchId, catches) {
+        val target = focusCatchId?.let { id -> catches.firstOrNull { it.id == id } } ?: return@LaunchedEffect
+        SpeciesCatalog.byId(target.speciesId)?.let { detailSelection = DetailSheetSelection(it, target) }
+        onFocusCatchShown()
+    }
 
     val catchesBySpecies = remember(catches) { catches.groupBy { it.speciesId } }
     val bestBySpecies = remember(catchesBySpecies) {
@@ -744,9 +754,13 @@ private fun SpeciesDexCard(
                     horizontalArrangement = Arrangement.End
                 ) {
                     if (personalBest.isPinnedToWidget) {
-                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF473415)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF473415),
+                            onClick = onDisplayPbInTank
+                        ) {
                             Text(
-                                text = "Currently in Tank",
+                                text = "In tank · tap to remove",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SunsetGold,
                                 fontWeight = FontWeight.Bold,
@@ -767,7 +781,7 @@ private fun SpeciesDexCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Display PB in Tank",
+                                text = "Add PB to Tank",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SunsetGold,
                                 fontWeight = FontWeight.Bold
@@ -938,7 +952,8 @@ private fun CatchLogCard(
                 if (catchEntity.isPinnedToWidget) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF473415)
+                        color = Color(0xFF473415),
+                        onClick = onDisplayOnWidget
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -947,12 +962,12 @@ private fun CatchLogCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Currently in Tank",
+                                contentDescription = null,
                                 tint = SunsetGold,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "Currently in Tank",
+                                text = "In tank · tap to remove",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SunsetGold,
                                 fontWeight = FontWeight.Bold
@@ -973,7 +988,7 @@ private fun CatchLogCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Display in Tank",
+                            text = "Add to Tank",
                             style = MaterialTheme.typography.labelSmall,
                             color = SunsetGold,
                             fontWeight = FontWeight.Bold
@@ -1158,7 +1173,15 @@ private fun FishDetailSheetContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Display This Catch in Home Tank", fontWeight = FontWeight.Bold)
+                        Text("Add to Home Tank (holds 3)", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onDisplayInTank,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Remove from Home Tank", color = SunsetGold, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -62,10 +62,10 @@ class CatchRepository(
                 }
             }
             if (catchDao.clearLockerFlag(catchId, disposition.name) != 1) return@withTransaction false
-            // A stale unpinned request must never clear another catch's pin.
+            // Only this fish leaves the tank; a stale unpinned request never touches other pins.
             if (resolvePin && fish.isPinnedToWidget) {
-                catchDao.clearAllPinnedFlags()
-                if (replacementPinId != null) catchDao.setPinnedFlag(replacementPinId)
+                catchDao.unpinCatch(catchId)
+                if (replacementPinId != null) catchDao.pinCatchToWidget(replacementPinId)
             }
             catchDao.saveWallet(prefsRepository.applySettlement(checkNotNull(catchDao.getWallet()), fish, disposition, null))
             catchDao.insertSettlement(SettlementLedgerEntity("locker:$catchId", catchId, disposition.name, System.currentTimeMillis()))
@@ -98,6 +98,11 @@ class CatchRepository(
 
     suspend fun pinCatchToWidget(catchId: Long) {
         catchDao.pinCatchToWidget(catchId)
+        refreshWidget()
+    }
+
+    suspend fun unpinCatchFromWidget(catchId: Long) {
+        catchDao.unpinCatch(catchId)
         refreshWidget()
     }
 

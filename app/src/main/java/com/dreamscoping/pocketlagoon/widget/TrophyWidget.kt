@@ -12,6 +12,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
@@ -61,16 +62,16 @@ class TrophyWidget : GlanceAppWidget() {
         SpeciesCatalog.ensureLoaded(context)
         val db = AppDatabase.getInstance(context)
         val prefsRepo = GamePrefsRepository(context)
-        val pinnedCatch = db.catchDao().getPinnedCatch()
+        // Newest pin first; it gets the caption and swims in front
+        val tankCatches = db.catchDao().getPinnedCatches()
+        val pinnedCatch = tankCatches.firstOrNull()
         val prefs = prefsRepo.getCurrentPrefs()
         val isTrapFull = prefs.isTrapFull(System.currentTimeMillis())
 
-        val species = pinnedCatch?.let { SpeciesCatalog.byId(it.speciesId) }
-        val variant = if (pinnedCatch != null && species != null) {
-            species.variantById(pinnedCatch.variantId)
-        } else {
-            null
+        val tankFish = tankCatches.mapNotNull { catchEntity ->
+            SpeciesCatalog.byId(catchEntity.speciesId)?.let { TankFish(it, it.variantById(catchEntity.variantId)) }
         }
+        val variant = tankFish.firstOrNull()?.variant
 
         // Memory-safe 640px RGB_565 backdrop (theme frame + glass sheen); the fish is laid out beside the text
         val compressedTankBitmap = FishSpriteRenderer.renderForGlanceWidget(
@@ -80,13 +81,13 @@ class TrophyWidget : GlanceAppWidget() {
             heightPx = FishSpriteRenderer.GLANCE_MAX_HEIGHT
         )
 
-        // The pinned fish swims in place via a ViewFlipper of pre-rendered frames
-        val swimmingFish = if (species != null && variant != null) {
+        // The tank's fish swim in place via a ViewFlipper of pre-rendered frames
+        val swimmingFish = if (tankFish.isNotEmpty()) {
             RemoteViews(context.packageName, R.layout.widget_fish_flipper).apply {
                 // Updates can be re-applied onto the live flipper, where addView appends; without
                 // this the previously pinned fish keeps flipping in alongside the new one.
                 removeAllViews(R.id.fish_flipper)
-                FishSpriteRenderer.renderSwimFrames(species, variant).forEach { frame ->
+                TankRenderer.renderFrames(tankFish, prefs.equippedTankDecor).forEach { frame ->
                     addView(
                         R.id.fish_flipper,
                         RemoteViews(context.packageName, R.layout.widget_fish_frame).apply {
@@ -109,6 +110,7 @@ class TrophyWidget : GlanceAppWidget() {
         provideContent {
             TrophyWidgetContent(
                 pinnedCatch = pinnedCatch,
+                tankMates = (tankCatches.size - 1).coerceAtLeast(0),
                 tankCompositeBitmap = compressedTankBitmap,
                 swimmingFish = swimmingFish,
                 latinName = resolvedLatinName,
@@ -160,6 +162,7 @@ private fun styleFor(theme: WidgetTheme): WidgetThemeStyle = when (theme) {
 @Composable
 private fun TrophyWidgetContent(
     pinnedCatch: FishCatchEntity?,
+    tankMates: Int,
     tankCompositeBitmap: Bitmap,
     swimmingFish: RemoteViews?,
     latinName: String,
@@ -176,7 +179,14 @@ private fun TrophyWidgetContent(
             .fillMaxSize()
             .cornerRadius(20.dp)
             .background(ImageProvider(tankCompositeBitmap))
-            .clickable(actionStartActivity<MainActivity>())
+            // Opens the newest tank fish's page in the Trophy Room (or just the app when the tank is empty)
+            .clickable(
+                if (pinnedCatch != null) {
+                    actionStartActivity<MainActivity>(actionParametersOf(MainActivity.OpenCatchKey to pinnedCatch.id))
+                } else {
+                    actionStartActivity<MainActivity>()
+                }
+            )
             .padding(10.dp)
     ) {
         Column(
@@ -281,10 +291,10 @@ private fun TrophyWidgetContent(
                         )
 
                         val locationText = FishFormatters.formatLocation(pinnedCatch.waterBody)
-                        val metaLine = if (!isCompactWidth && variantLabel.isNotBlank()) {
-                            "$locationText • $variantLabel"
-                        } else {
-                            locationText
+                        val metaLine = when {
+                            tankMates > 0 -> "+$tankMates tank mate${if (tankMates == 1) "" else "s"} • $locationText"
+                            !isCompactWidth && variantLabel.isNotBlank() -> "$locationText • $variantLabel"
+                            else -> locationText
                         }
                         Text(
                             text = metaLine,

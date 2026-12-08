@@ -3,6 +3,7 @@ package com.dreamscoping.pocketlagoon.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.dreamscoping.pocketlagoon.data.CatchDao
 import com.dreamscoping.pocketlagoon.data.CatchDisposition
 import com.dreamscoping.pocketlagoon.data.CatchRepository
 import com.dreamscoping.pocketlagoon.data.Cosmetic
@@ -944,7 +945,11 @@ class FishingViewModel(
 
     private fun requestLockerClaim(catchEntity: FishCatchEntity, mode: LockerClaimMode) {
         if (!catchEntity.isInLocker) return
-        if (catchEntity.isPinnedToWidget) {
+        val othersInTank = _uiState.value.catches.count { it.isPinnedToWidget && it.id != catchEntity.id }
+        if (catchEntity.isPinnedToWidget && othersInTank > 0) {
+            // Other fish stay in the tank, so this one can simply swim out
+            executeLockerClaim(catchEntity, mode, replacementPinCatchId = null, resolvePin = true)
+        } else if (catchEntity.isPinnedToWidget) {
             _uiState.update {
                 it.copy(pendingPinnedLockerClaim = PendingPinnedLockerClaim(targetCatch = catchEntity, mode = mode))
             }
@@ -1039,10 +1044,22 @@ class FishingViewModel(
         }
     }
 
+    /** Adds a catch to the home-screen tank, or takes it out if it's already swimming there. */
     fun pinExistingCatch(catchId: Long, fishName: String) {
+        val catches = _uiState.value.catches
+        val alreadyPinned = catches.any { it.id == catchId && it.isPinnedToWidget }
+        val tankFull = catches.count { it.isPinnedToWidget } >= CatchDao.MAX_TANK_FISH
         viewModelScope.launch {
-            catchRepository.pinCatchToWidget(catchId)
-            postStatusMessage("Now displaying $fishName in your Pocket Lagoon Tank!")
+            if (alreadyPinned) {
+                catchRepository.unpinCatchFromWidget(catchId)
+                postStatusMessage("$fishName left your tank")
+            } else {
+                catchRepository.pinCatchToWidget(catchId)
+                emitHaptic(HapticCue.UI_TAP)
+                postStatusMessage(
+                    if (tankFull) "$fishName joined your tank; your oldest tank fish swam out" else "$fishName joined your home-screen tank!"
+                )
+            }
         }
     }
 

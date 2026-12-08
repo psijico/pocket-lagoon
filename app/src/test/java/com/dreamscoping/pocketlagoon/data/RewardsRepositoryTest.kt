@@ -78,6 +78,28 @@ class RewardsRepositoryTest {
         assertTrue(Cosmetic.BOBBER_NEON in state.unlockedCosmetics)
     }
 
+    @Test fun tankHoldsTheThreeNewestPinsAndUnpinsIndividually() = runBlocking {
+        val dao = database.catchDao()
+        val ids = (1..4).map {
+            dao.insertCatch(FishCatchEntity(
+                speciesId = "bluegill", commonName = "Bluegill", weightOz = it, lengthTenthsIn = 1, rarity = Rarity.COMMON,
+                waterBody = WaterBody.FRESHWATER_CANAL, lureId = "bobber_worm", caughtAtEpochMs = 0L
+            ))
+        }
+        ids.forEachIndexed { n, id -> dao.setPinnedFlag(id, pinnedAt = 1000L + n); dao.trimPinned() }
+        assertEquals(ids.drop(1).reversed(), dao.getPinnedCatches().map { it.id })
+        assertEquals(ids.last(), dao.getPinnedCatch()?.id)
+
+        // Re-pinning an old fish brings it to the front and pushes out the oldest
+        dao.pinCatchToWidget(ids.first())
+        assertEquals(ids.first(), dao.getPinnedCatch()?.id)
+        assertEquals(3, dao.getPinnedCatches().size)
+        assertFalse(ids[1] in dao.getPinnedCatches().map { it.id })
+
+        dao.unpinCatch(ids.first())
+        assertEquals(listOf(ids[3], ids[2]), dao.getPinnedCatches().map { it.id })
+    }
+
     @Test fun masteryNeedsEverySpeciesCaughtAtThatSpot() {
         val spot = WaterBody.FRESHWATER_CANAL
         val native = SpeciesCatalog.forWaterBody(spot)

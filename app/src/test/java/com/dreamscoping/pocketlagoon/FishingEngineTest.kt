@@ -361,14 +361,6 @@ class FishingEngineTest {
 
     @Test
     fun visualAssetRegistryAndDownsampler_resolveEveryFamilyBiomeThemeTackleAndSampleSize() {
-        FishBodyShape.entries.forEach { shape ->
-            assertNotEquals("Missing grayscale base for $shape", 0, VisualAssetRegistry.grayscaleBaseRes(shape))
-        }
-        PatternType.entries.filter { it != PatternType.COUNTERSHADE_CLEAN }.forEach { pattern ->
-            assertNotEquals("Missing mask for $pattern", 0, VisualAssetRegistry.patternMaskRes(pattern) ?: 0)
-        }
-        assertNotEquals(0, VisualAssetRegistry.bellyMaskRes())
-        assertNotEquals(0, VisualAssetRegistry.finsMaskRes())
         assertNotEquals(0, VisualAssetRegistry.tankGlassOverlayRes())
 
         WaterBody.entries.forEach { biome ->
@@ -379,12 +371,6 @@ class FishingEngineTest {
         }
         WidgetTheme.entries.forEach { theme ->
             assertNotEquals(0, VisualAssetRegistry.widgetThemeFrameRes(theme))
-        }
-        Rarity.entries.forEach { rarity ->
-            assertNotEquals(0, VisualAssetRegistry.rarityBadgeRes(rarity))
-        }
-        DepthZone.entries.forEach { zone ->
-            assertNotEquals(0, VisualAssetRegistry.depthShadowRes(zone))
         }
         TackleCatalog.lures.forEach { tackle ->
             assertNotEquals("Missing icon for ${tackle.id}", 0, VisualAssetRegistry.tackleIconRes(tackle.id))

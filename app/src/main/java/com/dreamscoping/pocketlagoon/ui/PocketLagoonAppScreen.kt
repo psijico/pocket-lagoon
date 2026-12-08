@@ -56,7 +56,11 @@ private enum class AppDestination(
 }
 
 @Composable
-fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
+fun PocketLagoonAppScreen(
+    viewModel: FishingViewModel,
+    openCatchId: Long? = null,
+    onOpenCatchHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -119,6 +123,18 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    // Tapping the home-screen tank opens that fish in the Trophy Room (not during the first tutorial)
+    var trophyFocusCatchId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(openCatchId) {
+        if (openCatchId != null) {
+            if (tutorial?.skippable != false) {
+                trophyFocusCatchId = openCatchId
+                navigateToTab(AppDestination.TROPHY)
+            }
+            onOpenCatchHandled()
         }
     }
 
@@ -230,7 +246,9 @@ fun PocketLagoonAppScreen(viewModel: FishingViewModel) {
                     onCashInFromLocker = viewModel::requestCashInFromLocker,
                     onReleaseFromLocker = viewModel::requestReleaseFromLocker,
                     onConfirmPinnedLockerClaim = viewModel::confirmPinnedLockerClaim,
-                    onDismissPinnedLockerClaim = viewModel::dismissPinnedLockerClaim
+                    onDismissPinnedLockerClaim = viewModel::dismissPinnedLockerClaim,
+                    focusCatchId = trophyFocusCatchId,
+                    onFocusCatchShown = { trophyFocusCatchId = null }
                 )
             }
 

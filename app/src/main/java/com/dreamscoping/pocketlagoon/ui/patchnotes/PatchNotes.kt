@@ -17,6 +17,20 @@ data class ReleaseNotes(
 object PatchNotes {
     val releases: List<ReleaseNotes> = listOf(
         ReleaseNotes(
+            versionCode = 7,
+            versionName = "1.5.0",
+            title = "Goals, sound & a fuller tank",
+            notes = listOf(
+                "Daily goals: three small goals every day pay coins, and finishing all three earns Trophy Tokens. Keep a daily streak going for bigger token bonuses.",
+                "Spot mastery: catch every species at a spot to master it and claim a one-time coin and token reward.",
+                "New in the Store's Style tab: spend tokens on bobber colours, rod finishes and decor for your home-screen tank.",
+                "Sound! Splashes, reel clicks, a catch jingle and gentle water while you fish. Toggle it next to vibration on the Dock.",
+                "Your home-screen tank holds up to 3 fish now, swimming together. Tap the tank to open the front fish's page. Tap \"In tank\" in the Trophy Room to take a fish out.",
+                "A cleaner, more colourful Dock: one Cast off card that shows the best bait for your spot, today's goals, and spots you swipe through.",
+                "New players start on the water, and the first-time tutorial can't be skipped. You can still replay it, and skip the replay, from How to play."
+            )
+        ),
+        ReleaseNotes(
             versionCode = 6,
             versionName = "1.4.0",
             title = "Polish pass",

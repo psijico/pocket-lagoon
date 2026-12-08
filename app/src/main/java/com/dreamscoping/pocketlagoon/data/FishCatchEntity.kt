@@ -26,5 +26,7 @@ data class FishCatchEntity(
     val xpValue: Int = 0,
     val tokenValue: Int = 0,
     @ColumnInfo(defaultValue = "0") val keepXpValue: Int = 0,
-    @ColumnInfo(defaultValue = "'LEGACY'") val disposition: String = "LEGACY"
+    @ColumnInfo(defaultValue = "'LEGACY'") val disposition: String = "LEGACY",
+    /** When this fish was put in the home-screen tank; the newest [CatchDao.MAX_TANK_FISH] stay pinned. */
+    @ColumnInfo(defaultValue = "0") val pinnedAtEpochMs: Long = 0L
 )
