@@ -2,6 +2,7 @@ package com.dreamscoping.pocketlagoon.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -13,6 +14,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -70,15 +72,29 @@ class TrophyWidget : GlanceAppWidget() {
             null
         }
 
-        // Render a single memory-safe 640px RGB_565 composite (theme frame + morph fish + glass sheen)
+        // Memory-safe 640px RGB_565 backdrop (theme frame + glass sheen); the fish is laid out beside the text
         val compressedTankBitmap = FishSpriteRenderer.renderForGlanceWidget(
             context = context,
-            species = species,
-            variant = variant,
             theme = prefs.widgetTheme,
             widthPx = FishSpriteRenderer.GLANCE_MAX_WIDTH,
             heightPx = FishSpriteRenderer.GLANCE_MAX_HEIGHT
         )
+
+        // The pinned fish swims in place via a ViewFlipper of pre-rendered frames
+        val swimmingFish = if (species != null && variant != null) {
+            RemoteViews(context.packageName, R.layout.widget_fish_flipper).apply {
+                FishSpriteRenderer.renderSwimFrames(species, variant).forEach { frame ->
+                    addView(
+                        R.id.fish_flipper,
+                        RemoteViews(context.packageName, R.layout.widget_fish_frame).apply {
+                            setImageViewBitmap(R.id.fish_frame, frame)
+                        }
+                    )
+                }
+            }
+        } else {
+            null
+        }
 
         val resolvedLatinName = pinnedCatch?.let {
             SpeciesCatalog.resolveLatinName(it.speciesId, it.latinName)
@@ -91,6 +107,7 @@ class TrophyWidget : GlanceAppWidget() {
             TrophyWidgetContent(
                 pinnedCatch = pinnedCatch,
                 tankCompositeBitmap = compressedTankBitmap,
+                swimmingFish = swimmingFish,
                 latinName = resolvedLatinName,
                 variantLabel = resolvedVariantLabel,
                 theme = prefs.widgetTheme,
@@ -141,6 +158,7 @@ private fun styleFor(theme: WidgetTheme): WidgetThemeStyle = when (theme) {
 private fun TrophyWidgetContent(
     pinnedCatch: FishCatchEntity?,
     tankCompositeBitmap: Bitmap,
+    swimmingFish: RemoteViews?,
     latinName: String,
     variantLabel: String,
     theme: WidgetTheme,
@@ -162,30 +180,14 @@ private fun TrophyWidgetContent(
             modifier = GlanceModifier.fillMaxSize(),
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
-            // Top bar: Theme badge + TRAP FULL! indicator
-            Row(
+            // Top bar: TRAP FULL! indicator only when there is something to collect
+            if (isTrapFull) Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
-                Box(
-                    modifier = GlanceModifier
-                        .background(style.chipBg)
-                        .cornerRadius(8.dp)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = style.label,
-                        style = TextStyle(
-                            color = ColorProvider(style.secondaryText),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-
                 Spacer(modifier = GlanceModifier.defaultWeight())
 
-                if (isTrapFull) {
+                run {
                     Box(
                         modifier = GlanceModifier
                             .background(Color(0xFFE85D3F))
@@ -207,12 +209,21 @@ private fun TrophyWidgetContent(
             Spacer(modifier = GlanceModifier.height(5.dp))
 
             if (pinnedCatch != null) {
-                // Left 42% showcases the morph-tinted fish baked cleanly under the glass reflection layer
+                // The fish gets its own slot beside the caption, so large fish can't cover the text
+                val fishWidth = (widgetSize.width * 0.42f).coerceIn(84.dp, 170.dp)
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Vertical.CenterVertically
                 ) {
-                    Spacer(modifier = GlanceModifier.width(if (isCompactWidth) 88.dp else 116.dp))
+                    Box(
+                        modifier = GlanceModifier.size(width = fishWidth, height = fishWidth * 0.55f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (swimmingFish != null) {
+                            AndroidRemoteViews(remoteViews = swimmingFish, modifier = GlanceModifier.fillMaxSize())
+                        }
+                    }
+                    Spacer(modifier = GlanceModifier.width(8.dp))
 
                     Column(
                         modifier = GlanceModifier.defaultWeight(),

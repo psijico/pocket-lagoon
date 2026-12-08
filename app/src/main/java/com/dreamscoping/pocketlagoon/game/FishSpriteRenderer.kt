@@ -20,22 +20,22 @@ import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.data.WidgetTheme
 
 /**
- * Multi-layer dynamic tinting and downsampling engine.
- *
- * Composites sculpted grayscale family base sprites (`base_*.png`) with dorsal-to-flank gradients,
- * ventral underbelly masks (`mask_belly.png`), fin masks (`mask_fins.png`), and pattern masks
- * (`mask_stripes.png`, `mask_spots.png`, `mask_mottled.png`, etc.).
+ * Fish artwork cache and bitmap helpers. Fish are painted procedurally by [FishArtPainter].
  *
  * Uses [Bitmap.Config.ARGB_8888] for crisp Compose UI rendering and [Bitmap.Config.RGB_565]
  * (capped at 640px) for Glance home-screen widget composites to prevent RemoteViews OOM crashes.
  */
 object FishSpriteRenderer {
-    const val UI_DEFAULT_WIDTH = 384
-    const val UI_DEFAULT_HEIGHT = 232
+    // 2:1 suits a side-on fish, so less of the frame is empty water
+    const val UI_DEFAULT_WIDTH = 560
+    const val UI_DEFAULT_HEIGHT = 280
     const val GLANCE_MAX_WIDTH = 640
     const val GLANCE_MAX_HEIGHT = 320
 
-    private val uiBitmapCache = LruCache<String, Bitmap>(72)
+    // Bounded by bytes rather than entries so larger renders can't exhaust memory
+    private val uiBitmapCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
 
     fun renderForUi(
         context: Context,
@@ -44,98 +44,78 @@ object FishSpriteRenderer {
         widthPx: Int = UI_DEFAULT_WIDTH,
         heightPx: Int = UI_DEFAULT_HEIGHT
     ): Bitmap {
-        val cacheKey = "${species.id}:${variant.variantId}:${widthPx}x${heightPx}"
+        val cacheKey = cacheKey(species, variant, widthPx, heightPx)
         uiBitmapCache.get(cacheKey)?.let { cached ->
             if (!cached.isRecycled) return cached
         }
 
-        val res = context.resources
-        val baseRes = VisualAssetRegistry.grayscaleBaseRes(species.bodyShape)
-        val baseBitmap = decodeSampledBitmap(res, baseRes, widthPx, heightPx, Bitmap.Config.ARGB_8888)
-            ?: return Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-
         val output = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val destRect = Rect(0, 0, widthPx, heightPx)
-
-        // 1. Draw neutral grayscale sculpted base (holds silhouette alpha + 3D shading + scales)
-        val drawPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(baseBitmap, null, destRect, drawPaint)
-
-        // 2. Tint base body with vertical dorsalHex -> flankHex gradient using MULTIPLY
-        val dorsalFlankPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, heightPx * 0.12f, 0f, heightPx * 0.78f,
-                intArrayOf(variant.dorsalHex.toInt(), variant.flankHex.toInt()),
-                floatArrayOf(0.0f, 1.0f),
-                Shader.TileMode.CLAMP
-            )
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
-        }
-        canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), dorsalFlankPaint)
-
-        // Restore crisp base-sprite alpha silhouette after MULTIPLY pass
-        val maskClipPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        }
-        canvas.drawBitmap(baseBitmap, null, destRect, maskClipPaint)
-
-        // 3. Tint ventral underbelly using mask_belly.png clipped inside silhouette
-        applyTintedMaskLayer(
-            canvas = canvas,
-            res = res,
-            maskRes = VisualAssetRegistry.bellyMaskRes(),
-            tintColor = variant.ventralHex.toInt(),
-            alpha = 200,
-            destRect = destRect
-        )
-
-        // 4. Tint fin perimeter using mask_fins.png clipped inside silhouette
-        applyTintedMaskLayer(
-            canvas = canvas,
-            res = res,
-            maskRes = VisualAssetRegistry.finsMaskRes(),
-            tintColor = variant.finHex.toInt(),
-            alpha = 185,
-            destRect = destRect
-        )
-
-        // 5. Tint distinguishing biological pattern overlay using matching mask_*.png
-        VisualAssetRegistry.patternMaskRes(variant.patternType)?.let { patternMask ->
-            applyTintedMaskLayer(
-                canvas = canvas,
-                res = res,
-                maskRes = patternMask,
-                tintColor = variant.patternHex.toInt(),
-                alpha = 215,
-                destRect = destRect
-            )
-        }
-
-        // 6. Soft highlight pass from original grayscale base so eyes & specular shine stay crisp
-        val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            alpha = 72
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
-        }
-        canvas.drawBitmap(baseBitmap, null, destRect, highlightPaint)
-
-        // Final silhouette alpha lock
-        canvas.drawBitmap(baseBitmap, null, destRect, maskClipPaint)
-
-        baseBitmap.recycle()
+        FishArtPainter.paint(Canvas(output), widthPx, heightPx, species, variant)
         uiBitmapCache.put(cacheKey, output)
         return output
     }
 
+    /** Already-rendered artwork, so callers can show it immediately and render misses off the main thread. */
+    fun cachedForUi(
+        species: SpeciesDef,
+        variant: FishColorVariant,
+        widthPx: Int = UI_DEFAULT_WIDTH,
+        heightPx: Int = UI_DEFAULT_HEIGHT
+    ): Bitmap? = uiBitmapCache.get(cacheKey(species, variant, widthPx, heightPx))?.takeUnless { it.isRecycled }
+
+    private fun cacheKey(species: SpeciesDef, variant: FishColorVariant, widthPx: Int, heightPx: Int) =
+        "${species.id}:${variant.variantId}:${widthPx}x${heightPx}"
+
     /**
-     * Generates a memory-safe 640px [Bitmap.Config.RGB_565] composite for Jetpack Glance widgets,
-     * flattening the widget theme backdrop, morph-tinted fish artwork, and transparent glass sheen
-     * into a single compressed bitmap to prevent OutOfMemoryError in the home-screen process.
+     * Swimming animation frames for the home-screen widget: one full tail beat with a gentle bob and
+     * rising bubbles. Frames are small so the whole loop stays well inside the widget bitmap budget.
+     */
+    fun renderSwimFrames(
+        species: SpeciesDef,
+        variant: FishColorVariant,
+        widthPx: Int = 300,
+        heightPx: Int = 160,
+        frameCount: Int = 8
+    ): List<Bitmap> = (0 until frameCount).map { i ->
+        val phase = i / frameCount.toFloat() * 2f * Math.PI.toFloat()
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val inset = 0.1f
+        canvas.save()
+        canvas.translate(widthPx * inset * 0.5f, heightPx * (inset * 0.5f + 0.03f * kotlin.math.sin(phase)))
+        canvas.rotate(2.5f * kotlin.math.cos(phase), widthPx * 0.45f, heightPx * 0.45f)
+        FishArtPainter.paint(
+            canvas,
+            (widthPx * (1f - inset)).toInt(),
+            (heightPx * (1f - inset)).toInt(),
+            species,
+            variant,
+            tailAngle = 14f * kotlin.math.sin(phase)
+        )
+        canvas.restore()
+
+        // Bubbles drift up in front of the mouth and loop with the animation
+        val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f
+            color = android.graphics.Color.argb(170, 230, 248, 255)
+        }
+        repeat(3) { b ->
+            val t = ((i / frameCount.toFloat()) + b / 3f) % 1f
+            val x = widthPx * (0.86f + 0.03f * kotlin.math.sin(phase + b))
+            val y = heightPx * (0.5f - t * 0.45f)
+            canvas.drawCircle(x, y, 2.5f + b * 1.2f, bubble)
+        }
+        bitmap
+    }
+
+    /**
+     * Generates a memory-safe 640px [Bitmap.Config.RGB_565] backdrop for Jetpack Glance widgets,
+     * flattening the widget theme frame and transparent glass sheen into a single compressed bitmap.
+     * The fish itself is laid out separately by the widget so it can never overlap the caption.
      */
     fun renderForGlanceWidget(
         context: Context,
-        species: SpeciesDef?,
-        variant: FishColorVariant?,
         theme: WidgetTheme,
         widthPx: Int = GLANCE_MAX_WIDTH,
         heightPx: Int = GLANCE_MAX_HEIGHT
@@ -162,17 +142,7 @@ object FishSpriteRenderer {
             frameBitmap.recycle()
         }
 
-        // Layer 2: Tinted Fish Morph Sprite positioned cleanly in left showcase area
-        if (species != null && variant != null) {
-            val fishBitmap = renderForUi(context, species, variant, widthPx = 280, heightPx = 168)
-            val fishLeft = (safeW * 0.04f).toInt()
-            val fishTop = (safeH * 0.28f).toInt()
-            val fishRight = (safeW * 0.42f).toInt()
-            val fishBottom = (safeH * 0.88f).toInt()
-            canvas.drawBitmap(fishBitmap, null, Rect(fishLeft, fishTop, fishRight, fishBottom), paint)
-        }
-
-        // Layer 3: Transparent Aquarium Glass Specular Overlay for glass tank themes
+        // Layer 2: Transparent Aquarium Glass Specular Overlay for glass tank themes
         if (theme != WidgetTheme.WOOD_PLAQUE) {
             val glassBitmap = decodeSampledBitmap(
                 res = res,
@@ -231,30 +201,5 @@ object FishSpriteRenderer {
             }
         }
         return inSampleSize.coerceAtLeast(1)
-    }
-
-    private fun applyTintedMaskLayer(
-        canvas: Canvas,
-        res: Resources,
-        @DrawableRes maskRes: Int,
-        tintColor: Int,
-        alpha: Int,
-        destRect: Rect
-    ) {
-        val maskBitmap = decodeSampledBitmap(
-            res = res,
-            resId = maskRes,
-            reqWidth = destRect.width(),
-            reqHeight = destRect.height(),
-            config = Bitmap.Config.ARGB_8888
-        ) ?: return
-
-        val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
-            this.alpha = alpha
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
-        }
-        canvas.drawBitmap(maskBitmap, null, destRect, tintPaint)
-        maskBitmap.recycle()
     }
 }

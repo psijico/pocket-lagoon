@@ -1,7 +1,9 @@
 package com.dreamscoping.pocketlagoon.ui.fishing
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -24,8 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -38,6 +42,7 @@ import com.dreamscoping.pocketlagoon.data.FishBodyShape
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.game.ActiveShadow
+import com.dreamscoping.pocketlagoon.game.FishAnatomy
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
 import com.dreamscoping.pocketlagoon.game.FishingEngine
 import com.dreamscoping.pocketlagoon.game.FishingPhase
@@ -655,100 +660,40 @@ private fun DrawScope.drawAnatomicalShadow(
     val color = ShadowSilhouetteColor.copy(alpha = alpha)
     val scaleX = (if (facingRight) 1f else -1f) * sizeScale
     val scaleY = sizeScale
-    val wag = sin(wagPhase) * 4.5f
+    val silhouette = shadowSilhouetteFor(bodyShape)
 
     withTransform({
         translate(center.x, center.y)
         scale(scaleX, scaleY, pivot = Offset.Zero)
     }) {
-        val path = Path().apply {
-            when (bodyShape) {
-                FishBodyShape.SUNFISH -> {
-                    // Deep rounded sunfish disc + forked tail
-                    moveTo(-30f, wag)
-                    lineTo(-18f, -12f)
-                    cubicTo(-6f, -20f, 16f, -16f, 24f, 0f)
-                    cubicTo(16f, 16f, -6f, 20f, -18f, 12f)
-                    close()
-                }
-
-                FishBodyShape.PIKE_GAR, FishBodyShape.BILLFISH -> {
-                    // Long needle-snout predator silhouette
-                    moveTo(-36f, wag)
-                    lineTo(-24f, -6f)
-                    cubicTo(-4f, -9f, 16f, -7f, 38f, 0f)
-                    cubicTo(16f, 7f, -4f, 9f, -24f, 6f)
-                    close()
-                }
-
-                FishBodyShape.EEL -> {
-                    // Serpentine undulating eel ribbon
-                    moveTo(-34f, wag)
-                    quadraticTo(-16f, -8f - wag * 0.5f, 0f, wag * 0.4f)
-                    quadraticTo(16f, 8f - wag * 0.4f, 30f, 0f)
-                    quadraticTo(16f, 12f - wag * 0.4f, 0f, 6f + wag * 0.4f)
-                    quadraticTo(-16f, -2f - wag * 0.5f, -34f, wag)
-                    close()
-                }
-
-                FishBodyShape.SHARK_RAY -> {
-                    // Broad pectoral wings + tall dorsal shark silhouette
-                    moveTo(-36f, wag)
-                    lineTo(-22f, -8f)
-                    lineTo(-2f, -18f)
-                    lineTo(10f, -8f)
-                    quadraticTo(26f, -6f, 36f, 0f)
-                    quadraticTo(24f, 8f, 12f, 9f)
-                    lineTo(-2f, 20f)
-                    lineTo(-10f, 8f)
-                    lineTo(-22f, 8f)
-                    close()
-                }
-
-                FishBodyShape.FLATFISH -> {
-                    // Wide diamond flatfish / stingray silhouette
-                    moveTo(-28f, wag)
-                    lineTo(-16f, -12f)
-                    cubicTo(0f, -22f, 18f, -14f, 26f, 0f)
-                    cubicTo(18f, 14f, 0f, 22f, -16f, 12f)
-                    close()
-                }
-
-                FishBodyShape.CATFISH -> {
-                    // Forked tail + wide catfish head + barbels
-                    moveTo(-34f, wag - 8f)
-                    lineTo(-22f, wag)
-                    lineTo(-34f, wag + 8f)
-                    lineTo(-18f, 7f)
-                    cubicTo(0f, 12f, 18f, 11f, 28f, 0f)
-                    cubicTo(18f, -11f, 0f, -12f, -18f, -7f)
-                    close()
-                }
-
-                FishBodyShape.GROUPER_HOGFISH, FishBodyShape.BOWFIN -> {
-                    // Heavy broad-bodied grouper / bowfin silhouette
-                    moveTo(-32f, wag - 9f)
-                    quadraticTo(-26f, wag, -32f, wag + 9f)
-                    lineTo(-18f, 11f)
-                    cubicTo(0f, 17f, 20f, 14f, 30f, 0f)
-                    cubicTo(20f, -14f, 0f, -17f, -18f, -11f)
-                    close()
-                }
-
-                else -> {
-                    // Sleek gamefish silhouette (Bass, Snook, Drum, Trout, Snapper, Jack, Mahi)
-                    moveTo(-32f, wag - 9f)
-                    lineTo(-22f, wag)
-                    lineTo(-32f, wag + 9f)
-                    lineTo(-16f, 9f)
-                    cubicTo(2f, 14f, 20f, 10f, 30f, 0f)
-                    cubicTo(20f, -10f, 2f, -14f, -16f, -9f)
-                    close()
-                }
-            }
+        drawPath(silhouette.body, color = color)
+        // Tail swings from its root so swimming reads as a real kick
+        rotate(degrees = sin(wagPhase) * 16f, pivot = silhouette.tailRoot) {
+            drawPath(silhouette.tail, color = color)
         }
-        drawPath(path, color = color)
     }
+}
+
+private class ShadowSilhouette(val body: Path, val tail: Path, val tailRoot: Offset)
+
+private val shadowSilhouettes = HashMap<FishBodyShape, ShadowSilhouette>()
+
+/** Anatomy silhouettes scaled to ~72 units long and centred, matching the old shadow footprint. */
+private fun shadowSilhouetteFor(shape: FishBodyShape): ShadowSilhouette = shadowSilhouettes.getOrPut(shape) {
+    val plan = FishAnatomy.planFor(shape)
+    val body = FishAnatomy.silhouetteWithoutTail(plan)
+    val tail = FishAnatomy.tailPath(plan)
+    val bounds = RectF()
+    android.graphics.Path(body).apply { addPath(tail) }.computeBounds(bounds, true)
+    val scale = 72f / bounds.width()
+    val matrix = Matrix().apply {
+        postTranslate(-bounds.centerX(), -bounds.centerY())
+        postScale(scale, scale)
+    }
+    body.transform(matrix)
+    tail.transform(matrix)
+    val root = floatArrayOf(0f, 0f).also { matrix.mapPoints(it) }
+    ShadowSilhouette(body.asComposePath(), tail.asComposePath(), Offset(root[0], root[1]))
 }
 
 private fun DrawScope.drawQuestionIndicator(
