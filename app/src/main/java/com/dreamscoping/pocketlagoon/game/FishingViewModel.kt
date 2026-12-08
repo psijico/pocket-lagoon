@@ -124,7 +124,8 @@ class FishingViewModel(
     private val _hapticEvents = MutableSharedFlow<HapticCue>(extraBufferCapacity = 24)
     val hapticEvents: SharedFlow<HapticCue> = _hapticEvents.asSharedFlow()
 
-    private val screenActive = MutableStateFlow(true)
+    // Paused until the Fish screen reports it is visible; see setFishingScreenActive.
+    private val screenActive = MutableStateFlow(false)
 
     private var phaseJob: Job? = null
     private var statusClearJob: Job? = null

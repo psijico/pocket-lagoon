@@ -17,6 +17,20 @@ data class ReleaseNotes(
 object PatchNotes {
     val releases: List<ReleaseNotes> = listOf(
         ReleaseNotes(
+            versionCode = 4,
+            versionName = "1.2.0",
+            title = "Learn to fish & a tidier Dock",
+            notes = listOf(
+                "New: a short tutorial walks you through your first catch: cast, hook, reel, then Sell, Release or Keep. It shows once next time you fish; tap Skip if you're already a pro.",
+                "Replay the tutorial any time from How to play on the Dock.",
+                "The Dock is cleaner: one big Continue fishing button, your rank, coins and species up top, only the tackle you can use right now, and compact fishing spots.",
+                "Smoother and easier on the battery: the lagoon now pauses while you're on another tab or the app is in the background.",
+                "Spot pictures load in the background, so scrolling the Dock no longer stutters.",
+                "Sell / Release / Keep grey out while your catch is being saved.",
+                "Fixed the squashed PLAY button on the Dock."
+            )
+        ),
+        ReleaseNotes(
             versionCode = 3,
             versionName = "1.1.1",
             title = "Last-bait fix",

@@ -92,6 +92,9 @@ import com.dreamscoping.pocketlagoon.ui.theme.CoralBobber
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
 import com.dreamscoping.pocketlagoon.ui.theme.SunsetGold
 import com.dreamscoping.pocketlagoon.ui.theme.rarityColor
+import com.dreamscoping.pocketlagoon.ui.tutorial.TutorialCoachCard
+import com.dreamscoping.pocketlagoon.ui.tutorial.TutorialProgress
+import com.dreamscoping.pocketlagoon.ui.tutorial.TutorialStep
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -116,7 +119,9 @@ fun FishingScreen(
     onEquipTackle: (LureItem) -> Unit,
     onOpenMenu: () -> Unit,
     onOpenTackle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tutorial: TutorialProgress? = null,
+    onSkipTutorial: () -> Unit = {}
 ) {
     var showQuickTacklePicker by remember { mutableStateOf(false) }
 
@@ -310,6 +315,11 @@ fun FishingScreen(
                     )
                 }
             }
+
+            // The catch choice step is explained inside the caught-fish dialog instead
+            if (tutorial != null && tutorial.step != TutorialStep.CHOOSE) {
+                TutorialCoachCard(progress = tutorial, onSkip = onSkipTutorial)
+            }
         }
 
         // Bottom Phase-Adaptive Controls
@@ -370,10 +380,13 @@ fun FishingScreen(
             CaughtFishModal(
                 fish = uiState.activeFish,
                 pinOnKeepChecked = uiState.pinOnKeepChecked,
+                isResolving = uiState.isResolvingCatch,
+                tutorial = tutorial?.takeIf { it.step == TutorialStep.CHOOSE },
                 onTogglePinOnKeep = onTogglePinOnKeep,
                 onSellCatch = onSellCatch,
                 onCatchAndRelease = onCatchAndRelease,
-                onKeepInLocker = onKeepInLocker
+                onKeepInLocker = onKeepInLocker,
+                onSkipTutorial = onSkipTutorial
             )
         }
 
@@ -926,12 +939,16 @@ private fun ReelingMiniGameHud(
 private fun CaughtFishModal(
     fish: HookedFish,
     pinOnKeepChecked: Boolean,
+    isResolving: Boolean,
+    tutorial: TutorialProgress?,
     onTogglePinOnKeep: (Boolean) -> Unit,
     onSellCatch: () -> Unit,
     onCatchAndRelease: () -> Unit,
-    onKeepInLocker: () -> Unit
+    onKeepInLocker: () -> Unit,
+    onSkipTutorial: () -> Unit
 ) {
     var fieldGuideExpanded by remember(fish.species.id) { mutableStateOf(false) }
+    val actionsEnabled = !isResolving
 
     Dialog(
         onDismissRequest = { /* Player chooses Sell, Release, or Keep in Locker */ },
@@ -952,6 +969,10 @@ private fun CaughtFishModal(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
+                if (tutorial != null) {
+                    TutorialCoachCard(progress = tutorial, onSkip = onSkipTutorial)
+                }
+
                 // Rarity + 2x XP Discovery/PB badges
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1165,6 +1186,7 @@ private fun CaughtFishModal(
                 // Action 1: Sell (Coins)
                 Button(
                     onClick = onSellCatch,
+                    enabled = actionsEnabled,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = SunsetGold,
                         contentColor = Color(0xFF1E170B)
@@ -1188,6 +1210,7 @@ private fun CaughtFishModal(
                 }
                 OutlinedButton(
                     onClick = onCatchAndRelease,
+                    enabled = actionsEnabled,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1204,6 +1227,7 @@ private fun CaughtFishModal(
                 // Action 3: Keep in Locker (saves coinValue/xpValue/tokenValue for later)
                 Button(
                     onClick = onKeepInLocker,
+                    enabled = actionsEnabled,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF215568),
                         contentColor = Color.White

@@ -1,6 +1,7 @@
 package com.dreamscoping.pocketlagoon.ui.menu
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Inventory2
@@ -36,42 +37,40 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Stars
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dreamscoping.pocketlagoon.R
 import com.dreamscoping.pocketlagoon.data.DepthZone
+import com.dreamscoping.pocketlagoon.data.GamePrefs
 import com.dreamscoping.pocketlagoon.data.LureItem
 import com.dreamscoping.pocketlagoon.data.RodItem
 import com.dreamscoping.pocketlagoon.data.SpeciesCatalog
@@ -81,11 +80,8 @@ import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.game.FishSpriteRenderer
 import com.dreamscoping.pocketlagoon.game.FishingUiState
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
-
-private enum class MenuTackleTab(val label: String) {
-    BAITS("Baits"),
-    LURES("Lures")
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class BiomeAccent(
     val primary: Color,
@@ -132,6 +128,36 @@ private fun depthColorFor(zone: DepthZone): Color = when (zone) {
     DepthZone.BOTTOM -> Color(0xFFFFC866)
 }
 
+/**
+ * Biome art is decoded once per process off the main thread, so scrolling the Dock never
+ * blocks a frame on bitmap decoding.
+ */
+private object BiomeArtCache {
+    private val cache = LruCache<Int, ImageBitmap>(WaterBody.entries.size)
+
+    operator fun get(resId: Int): ImageBitmap? = cache.get(resId)
+
+    fun put(resId: Int, bitmap: ImageBitmap) {
+        cache.put(resId, bitmap)
+    }
+}
+
+@Composable
+private fun rememberBiomeArt(spot: WaterBody): ImageBitmap? {
+    val context = LocalContext.current
+    val resId = remember(spot) { VisualAssetRegistry.biomeLayers(spot).backgroundRes }
+    val art by produceState(initialValue = BiomeArtCache[resId], resId) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) {
+                FishSpriteRenderer.decodeSampledBitmap(
+                    context.resources, resId, 540, 330, Bitmap.Config.RGB_565
+                )?.asImageBitmap()
+            }?.also { BiomeArtCache.put(resId, it) }
+        }
+    }
+    return art
+}
+
 @Composable
 fun HomeMenuScreen(
     uiState: FishingUiState,
@@ -144,18 +170,24 @@ fun HomeMenuScreen(
     onDigForFreeWorms: () -> Unit,
     onCollectTrap: () -> Unit,
     onToggleVibrations: (Boolean) -> Unit,
+    onReplayTutorial: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.prefs
     val discoveredCount = remember(uiState.catches) {
-        uiState.catches.map { it.speciesId }.toSet().size
+        uiState.catches.mapTo(HashSet()) { it.speciesId }.size
     }
-    val totalSpeciesCount = SpeciesCatalog.all.size.coerceAtLeast(1)
-
-    var selectedTackleTab by remember {
-        mutableStateOf(
-            if (uiState.equippedLure.isConsumable) MenuTackleTab.BAITS else MenuTackleTab.LURES
-        )
+    val unlockedRods = remember(prefs.unlockedRodIds) {
+        TackleCatalog.rods.filter { it.id in prefs.unlockedRodIds }
+    }
+    // Only what the player can use right now; everything else lives in the Store
+    val usableTackle = remember(prefs.baitCounts, prefs.unlockedLureIds, prefs.brokenLureIds, prefs.equippedLureId) {
+        TackleCatalog.lures
+            .filter { prefs.isTackleUsable(it) }
+            .sortedByDescending { it.id == prefs.equippedLureId }
+    }
+    val speciesPerSpot = remember {
+        WaterBody.entries.associateWith { SpeciesCatalog.forWaterBody(it).size }
     }
 
     LazyColumn(
@@ -163,128 +195,23 @@ fun HomeMenuScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF15536B),
-                        Color(0xFF12465B),
-                        Color(0xFF0D3243)
-                    )
+                    colors = listOf(Color(0xFF15536B), Color(0xFF12465B), Color(0xFF0D3243))
                 )
             ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Vibrant, Compact Coastal Dock Header
-        item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF1E6E85),
-                                Color(0xFF19586E),
-                                Color(0xFF285575)
-                            )
-                        )
-                    )
-                    .border(1.5.dp, Color(0x558CF5E8), RoundedCornerShape(22.dp))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_full_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color(0xFFFFDF7A),
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    // Bright, Colorful 3-Pill Status Bar (Coins | Tokens | Vibrations)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StatusChip(
-                            icon = Icons.Rounded.MonetizationOn,
-                            iconTint = Color(0xFFFFD55E),
-                            label = "${prefs.coins}",
-                            bgColor = Color(0x55FFBE3D),
-                            borderColor = Color(0x99FFD55E),
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatusChip(
-                            icon = Icons.Rounded.EmojiEvents,
-                            iconTint = Color(0xFF66FFE0),
-                            label = "${prefs.trophyTokens}",
-                            bgColor = Color(0x454AF2D0),
-                            borderColor = Color(0x9966FFE0),
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatusChip(
-                            icon = Icons.Rounded.Vibration,
-                            iconTint = if (prefs.vibrationsEnabled) Color(0xFFFFB28A) else Color(0xFFB4CCD4),
-                            label = if (prefs.vibrationsEnabled) "Vibe ON" else "Vibe OFF",
-                            bgColor = if (prefs.vibrationsEnabled) Color(0x55FF7F54) else Color(0x40102A36),
-                            borderColor = if (prefs.vibrationsEnabled) Color(0xBBFF946E) else Color(0x44FFFFFF),
-                            onClick = { onToggleVibrations(!prefs.vibrationsEnabled) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Compact Rank Progress Strip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Stars,
-                                contentDescription = null,
-                                tint = Color(0xFFFFD55E),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Rank ${prefs.anglerRank}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { prefs.rankProgressFraction },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = Color(0xFF5EF2D6),
-                            trackColor = Color(0x5509222E)
-                        )
-                        Text(
-                            text = "${prefs.xpIntoCurrentRank}/250",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFE0FAFF),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
+        item(key = "header") {
+            DockHeader(
+                prefs = prefs,
+                discoveredCount = discoveredCount,
+                totalSpeciesCount = SpeciesCatalog.all.size.coerceAtLeast(1),
+                onOpenTrophyRoom = onOpenTrophyRoom,
+                onToggleVibrations = onToggleVibrations
+            )
         }
 
-        // Transient status feedback
-        item {
+        item(key = "status") {
             AnimatedVisibility(
                 visible = uiState.statusMessage != null,
                 enter = fadeIn(),
@@ -309,48 +236,44 @@ fun HomeMenuScreen(
             }
         }
 
-        // 2. Colorful, Easy-to-Tap 3-Tile Action Bar (Store | Trophies | Crab Trap)
-        item {
+        item(key = "continue") {
+            ContinueFishingCard(
+                spot = prefs.activeSpot,
+                rod = uiState.equippedRod,
+                lure = uiState.equippedLure,
+                baitCount = prefs.baitCount(uiState.equippedLure.id),
+                onStartFishing = onStartFishing
+            )
+        }
+
+        item(key = "quick-actions") {
             val trapReady = uiState.isTrapFull
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ColorfulDockTile(
-                    icon = Icons.Rounded.Storefront,
-                    title = "Store",
-                    subtitle = "Gear & Bait",
-                    gradientColors = listOf(Color(0xFFF39C3D), Color(0xFFD9692C)),
-                    borderColor = Color(0xFFFFE09E),
-                    onClick = onOpenStore,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                ColorfulDockTile(
-                    icon = Icons.Rounded.EmojiEvents,
-                    title = "Trophies",
-                    subtitle = "$discoveredCount/$totalSpeciesCount Fish",
-                    gradientColors = listOf(Color(0xFF28B59B), Color(0xFF197A82)),
-                    borderColor = Color(0xFF98FFEE),
-                    onClick = onOpenTrophyRoom,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                ColorfulDockTile(
+                QuickActionTile(
                     icon = Icons.Rounded.Inventory2,
-                    title = if (trapReady) "Trap Full!" else "Crab Trap",
-                    subtitle = if (trapReady) "Tap Collect" else uiState.trapRemainingFormatted,
+                    title = if (trapReady) "Trap full!" else "Crab Trap",
+                    subtitle = if (trapReady) "Tap to collect" else "Ready in ${uiState.trapRemainingFormatted}",
                     gradientColors = if (trapReady) {
                         listOf(Color(0xFFFF6B57), Color(0xFFD63B3B))
                     } else {
                         listOf(Color(0xFF2F7FB5), Color(0xFF1E568A))
                     },
-                    borderColor = if (trapReady) Color(0xFFFFD0C7) else Color(0xFF9EDBFF),
                     onClick = onCollectTrap,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                QuickActionTile(
+                    icon = Icons.Rounded.School,
+                    title = "How to play",
+                    subtitle = "Replay the tutorial",
+                    gradientColors = listOf(Color(0xFF28B59B), Color(0xFF197A82)),
+                    onClick = onReplayTutorial,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -358,315 +281,311 @@ fun HomeMenuScreen(
             }
         }
 
-        // 3. Streamlined, Colorful Lure & Bait Quick Selector
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF164C60)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.5.dp, Color(0x4D7BECE0), RoundedCornerShape(20.dp))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    // Header + Baits / Lures Colorful Pill Switch
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Phishing,
-                                contentDescription = null,
-                                tint = Color(0xFF66FFE0),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Tackle Box",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x660B2836))
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            MenuTackleTab.entries.forEach { tab ->
-                                val active = selectedTackleTab == tab
-                                val activeBg = if (tab == MenuTackleTab.BAITS) {
-                                    Color(0xFF29B896)
-                                } else {
-                                    Color(0xFFF09A3E)
-                                }
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) activeBg else Color.Transparent)
-                                        .clickable { selectedTackleTab = tab }
-                                        .padding(horizontal = 14.dp, vertical = 5.dp)
-                                ) {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (active) Color(0xFF0A1D24) else Color(0xFFD5EFF7),
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Unlocked Rod Pills (compact 1-tap swap)
-                    val unlockedRods = remember(prefs.unlockedRodIds) {
-                        TackleCatalog.rods.filter { it.id in prefs.unlockedRodIds }
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(unlockedRods, key = { it.id }) { rod ->
-                            val equipped = rod.id == prefs.equippedRodId
-                            Surface(
-                                shape = CircleShape,
-                                color = if (equipped) Color(0xFFFFCA5C) else Color(0x550C2B3A),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (equipped) Color(0xFFFFF1C2) else Color(0x44FFFFFF),
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onBuyOrEquipRod(rod) }
-                            ) {
-                                Text(
-                                    text = "Rod: ${rod.name}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (equipped) Color(0xFF1E170B) else Color(0xFFE0F6FC),
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    if (prefs.canDigForFreeWorms()) {
-                        Button(
-                            onClick = onDigForFreeWorms,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MintRipple,
-                                contentColor = Color(0xFF07241D)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Out of Bait! Dig for Worms (+5 Free)", fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-
-                    val tackleItems = if (selectedTackleTab == MenuTackleTab.BAITS) {
-                        TackleCatalog.naturalBaits
-                    } else {
-                        TackleCatalog.artificialLures
-                    }
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(tackleItems, key = { it.id }) { item ->
-                            val isEquipped = prefs.equippedLureId == item.id
-                            val isUsable = prefs.isTackleUsable(item)
-                            val qty = prefs.baitCount(item.id)
-                            val avail = prefs.lureAvailability(item.id)
-
-                            val badgeText = when {
-                                isEquipped -> "ACTIVE"
-                                item.isConsumable && qty > 0 -> "x$qty USE"
-                                item.isConsumable -> "BUY ${item.costCoins}c"
-                                avail.isAvailable -> "EQUIP"
-                                avail.isUnlocked -> "FIX ${item.replacementCost}c"
-                                else -> "BUY ${item.costCoins}c"
-                            }
-
-                            MenuTackleCard(
-                                item = item,
-                                isEquipped = isEquipped,
-                                isUsable = isUsable,
-                                badgeText = badgeText,
-                                onClick = {
-                                    if (isUsable) onEquipTackle(item) else onOpenStore()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+        item(key = "tackle") {
+            TackleSection(
+                prefs = prefs,
+                unlockedRods = unlockedRods,
+                usableTackle = usableTackle,
+                onEquipTackle = onEquipTackle,
+                onBuyOrEquipRod = onBuyOrEquipRod,
+                onDigForFreeWorms = onDigForFreeWorms,
+                onOpenStore = onOpenStore
+            )
         }
 
-        // 4. BIG Scenic Fishing Locations Section Header + Quick Resume Pill
-        item {
+        item(key = "spots-header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 4.dp, start = 2.dp, end = 2.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                Column {
-                    Text(
-                        text = "Choose a Fishing Spot",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = "Tap any unlocked location to cast off immediately",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFC2ECF5)
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFFCA5C),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onStartFishing)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Quick Fish",
-                            tint = Color(0xFF1F1606),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "PLAY",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF1F1606),
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
+                Text(
+                    text = "Fishing spots",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${WaterBody.entries.count { prefs.isSpotUnlocked(it) }}/${WaterBody.entries.size} unlocked",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFFC2ECF5)
+                )
             }
         }
 
-        // BIG 164dp Colorful Location Cards
         items(WaterBody.entries, key = { it.name }) { spot ->
-            val unlocked = prefs.isSpotUnlocked(spot)
-            val isSelected = prefs.activeSpot == spot
-            val speciesCount = remember(spot) { SpeciesCatalog.forWaterBody(spot).size }
-
-            BigLocationMenuCard(
+            SpotCard(
                 spot = spot,
-                speciesCount = speciesCount,
-                unlocked = unlocked,
-                isSelected = isSelected,
+                speciesCount = speciesPerSpot.getValue(spot),
+                unlocked = prefs.isSpotUnlocked(spot),
+                isSelected = prefs.activeSpot == spot,
                 onClick = { onSelectLocationAndFish(spot) }
             )
         }
+    }
+}
 
-        item {
-            Spacer(modifier = Modifier.height(10.dp))
+@Composable
+private fun DockHeader(
+    prefs: GamePrefs,
+    discoveredCount: Int,
+    totalSpeciesCount: Int,
+    onOpenTrophyRoom: () -> Unit,
+    onToggleVibrations: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF1E6E85), Color(0xFF19586E), Color(0xFF285575))
+                )
+            )
+            .border(1.5.dp, Color(0x558CF5E8), RoundedCornerShape(22.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Pocket Lagoon",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color(0xFFFFDF7A),
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { onToggleVibrations(!prefs.vibrationsEnabled) }) {
+                Icon(
+                    imageVector = Icons.Rounded.Vibration,
+                    contentDescription = if (prefs.vibrationsEnabled) "Turn vibrations off" else "Turn vibrations on",
+                    tint = if (prefs.vibrationsEnabled) Color(0xFFFFB28A) else Color(0x80B4CCD4)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Stars,
+                contentDescription = null,
+                tint = Color(0xFFFFD55E),
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Rank ${prefs.anglerRank}",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold
+            )
+            LinearProgressIndicator(
+                progress = { prefs.rankProgressFraction },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = Color(0xFF5EF2D6),
+                trackColor = Color(0x5509222E)
+            )
+            Text(
+                text = "${prefs.xpIntoCurrentRank}/250 XP",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFE0FAFF),
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Row(
+            modifier = Modifier.padding(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            StatChip(
+                icon = Icons.Rounded.MonetizationOn,
+                iconTint = Color(0xFFFFD55E),
+                label = "${prefs.coins}",
+                description = "Coins",
+                modifier = Modifier.weight(1f)
+            )
+            StatChip(
+                icon = Icons.Rounded.EmojiEvents,
+                iconTint = Color(0xFF66FFE0),
+                label = "${prefs.trophyTokens}",
+                description = "Trophy tokens",
+                modifier = Modifier.weight(1f)
+            )
+            StatChip(
+                icon = Icons.Rounded.Phishing,
+                iconTint = Color(0xFF9EDBFF),
+                label = "$discoveredCount/$totalSpeciesCount",
+                description = "Species discovered",
+                onClick = onOpenTrophyRoom,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
 @Composable
-private fun StatusChip(
+private fun StatChip(
     icon: ImageVector,
     iconTint: Color,
     label: String,
-    bgColor: Color,
-    borderColor: Color,
-    onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = bgColor,
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x40091F2A))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = iconTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ContinueFishingCard(
+    spot: WaterBody,
+    rod: RodItem,
+    lure: LureItem,
+    baitCount: Int,
+    onStartFishing: () -> Unit
+) {
+    val art = rememberBiomeArt(spot)
+    val accent = remember(spot) { biomeAccentFor(spot) }
+    val tackleLine = if (lure.isConsumable) "${rod.name} · ${lure.name} x$baitCount" else "${rod.name} · ${lure.name}"
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFF164A5E))
+            .border(2.dp, accent.primary, RoundedCornerShape(24.dp))
+    ) {
+        if (art != null) {
+            Image(
+                bitmap = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x22081C26), Color(0x99081C26), Color(0xE6071A24))
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "CONTINUE FISHING · ${spot.timeOfDayLabel.uppercase()}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent.primary,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = spot.displayName,
+                    fontSize = 22.sp,
+                    lineHeight = 26.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = tackleLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFE4F6FC),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Button(
+                onClick = onStartFishing,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent.badgeBg,
+                    contentColor = accent.badgeText
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Cast off", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            }
         }
     }
 }
 
 @Composable
-private fun ColorfulDockTile(
+private fun QuickActionTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
     gradientColors: List<Color>,
-    borderColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.verticalGradient(gradientColors))
-            .border(1.5.dp, borderColor.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp)
-            )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
+        )
+        Column {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
                 maxLines = 1
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xF2FFFDF5),
-                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -675,298 +594,297 @@ private fun ColorfulDockTile(
 }
 
 @Composable
-private fun MenuTackleCard(
-    item: LureItem,
-    isEquipped: Boolean,
-    isUsable: Boolean,
-    badgeText: String,
-    onClick: () -> Unit
+private fun TackleSection(
+    prefs: GamePrefs,
+    unlockedRods: List<RodItem>,
+    usableTackle: List<LureItem>,
+    onEquipTackle: (LureItem) -> Unit,
+    onBuyOrEquipRod: (RodItem) -> Unit,
+    onDigForFreeWorms: () -> Unit,
+    onOpenStore: () -> Unit
 ) {
-    val depthColor = depthColorFor(item.depthZone)
-    val cardBg = when {
-        isEquipped -> Brush.verticalGradient(listOf(Color(0xFF287D8C), Color(0xFF1A5A6B)))
-        isUsable -> Brush.verticalGradient(listOf(Color(0xFF1B5B70), Color(0xFF134254)))
-        else -> Brush.verticalGradient(listOf(Color(0xFF143C4C), Color(0xFF0E2C3A)))
-    }
-
-    Box(
+    Column(
         modifier = Modifier
-            .width(126.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .border(
-                width = if (isEquipped) 2.dp else 1.dp,
-                color = when {
-                    isEquipped -> Color(0xFFFFD66B)
-                    isUsable -> Color(0x558CF2E6)
-                    else -> Color(0x30FFFFFF)
-                },
-                shape = RoundedCornerShape(16.dp)
-            )
-            .clickable(onClick = onClick)
-            .alpha(if (isUsable || isEquipped) 1f else 0.78f)
-            .padding(horizontal = 8.dp, vertical = 9.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF164C60))
+            .border(1.5.dp, Color(0x4D7BECE0), RoundedCornerShape(20.dp))
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(VisualAssetRegistry.tackleIconRes(item.id)),
-                contentDescription = item.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0x550A222E))
-                    .padding(4.dp)
-            )
-
             Text(
-                text = item.name,
-                style = MaterialTheme.typography.labelMedium,
+                text = "Your tackle",
+                style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
             )
-
-            Text(
-                text = "T${item.tier} • ${item.depthZone.shortLabel}",
-                style = MaterialTheme.typography.labelSmall,
-                color = depthColor,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Surface(
-                shape = CircleShape,
-                color = when {
-                    isEquipped -> Color(0xFFFFD15C)
-                    isUsable -> Color(0xFF2AD1A8)
-                    else -> Color(0xFFFF885C)
-                }
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenStore)
+                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF141B1E),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    text = "Store",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(0xFFFFD66B),
+                    fontWeight = FontWeight.Bold
                 )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Color(0xFFFFD66B),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            items(unlockedRods, key = { it.id }) { rod ->
+                val equipped = rod.id == prefs.equippedRodId
+                Text(
+                    text = rod.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (equipped) Color(0xFF1E170B) else Color(0xFFE0F6FC),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (equipped) Color(0xFFFFCA5C) else Color(0x550C2B3A))
+                        .border(1.dp, if (equipped) Color(0xFFFFF1C2) else Color(0x44FFFFFF), CircleShape)
+                        .clickable { onBuyOrEquipRod(rod) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        if (prefs.canDigForFreeWorms()) {
+            Button(
+                onClick = onDigForFreeWorms,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MintRipple,
+                    contentColor = Color(0xFF07241D)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+            ) {
+                Text("Out of bait! Dig for 5 free worms", fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
+        if (usableTackle.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(usableTackle, key = { it.id }) { item ->
+                    TackleCard(
+                        item = item,
+                        isEquipped = prefs.equippedLureId == item.id,
+                        badgeText = when {
+                            prefs.equippedLureId == item.id -> "ACTIVE"
+                            item.isConsumable -> "x${prefs.baitCount(item.id)}"
+                            else -> "EQUIP"
+                        },
+                        onClick = { onEquipTackle(item) }
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BigLocationMenuCard(
+private fun TackleCard(
+    item: LureItem,
+    isEquipped: Boolean,
+    badgeText: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isEquipped) Color(0xFF287D8C) else Color(0xFF1B5B70))
+            .border(
+                width = if (isEquipped) 2.dp else 1.dp,
+                color = if (isEquipped) Color(0xFFFFD66B) else Color(0x558CF2E6),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Image(
+            painter = painterResource(VisualAssetRegistry.tackleIconRes(item.id)),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0x550A222E))
+                .padding(4.dp)
+        )
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "T${item.tier} · ${item.depthZone.shortLabel}",
+            style = MaterialTheme.typography.labelSmall,
+            color = depthColorFor(item.depthZone),
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = badgeText,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF141B1E),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (isEquipped) Color(0xFFFFD15C) else Color(0xFF2AD1A8))
+                .padding(horizontal = 9.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun SpotCard(
     spot: WaterBody,
     speciesCount: Int,
     unlocked: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val context = LocalContext.current
-    val layers = remember(spot) { VisualAssetRegistry.biomeLayers(spot) }
+    val art = rememberBiomeArt(spot)
     val accent = remember(spot) { biomeAccentFor(spot) }
-    val bgBitmap = remember(layers.backgroundRes) {
-        FishSpriteRenderer.decodeSampledBitmap(
-            context.resources, layers.backgroundRes, 420, 260, Bitmap.Config.RGB_565
-        )?.asImageBitmap()
-    }
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF164A5E)),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(166.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .height(96.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF164A5E))
             .border(
-                width = if (isSelected) 2.5.dp else 1.5.dp,
-                color = if (unlocked) accent.primary else Color(0x44FFFFFF),
-                shape = RoundedCornerShape(24.dp)
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (unlocked) accent.primary.copy(alpha = if (isSelected) 1f else 0.6f) else Color(0x44FFFFFF),
+                shape = RoundedCornerShape(20.dp)
             )
             .clickable(onClick = onClick)
-            .alpha(if (unlocked) 1f else 0.78f)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Vibrant full-bleed biome scenery art
-            if (bgBitmap != null) {
-                Image(
-                    bitmap = bgBitmap,
-                    contentDescription = spot.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+        if (art != null) {
+            Image(
+                bitmap = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (unlocked) 1f else 0.45f)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xE6071A24), Color(0x99081C26), Color(0x22081C26))
+                    )
+                )
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = spot.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${spot.timeOfDayLabel} · $speciesCount species",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (unlocked) accent.primary else Color(0xFFB4CCD4),
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-
-            // Soft bottom-weighted scenic scrim so sky/sun/water colors stay bright & legible
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x33081C26),
-                                Color(0x8A0A222E),
-                                Color(0xD9071A24)
-                            )
-                        )
-                    )
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Top Row: Time-of-Day & Species Count colorful pills + Active Badge
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xB8092330)
-                        ) {
-                            Text(
-                                text = spot.timeOfDayLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = accent.primary,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xB8092330)
-                        ) {
-                            Text(
-                                text = "$speciesCount Species",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    if (isSelected && unlocked) {
-                        Surface(
-                            shape = CircleShape,
-                            color = accent.badgeBg
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = accent.badgeText,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "SELECTED",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = accent.badgeText,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Bottom Row: Large Biome Name + Description + Big Thumb-Friendly Action Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = spot.displayName,
-                            fontSize = 20.sp,
-                            lineHeight = 23.sp,
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = spot.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFE4F6FC),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    if (!unlocked) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xD90A1F2B),
-                            modifier = Modifier.border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(16.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "Locked",
-                                    tint = Color(0xFFFFD27A),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Rank ${spot.requiredRank}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = accent.badgeBg
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,
-                                    contentDescription = "Go fish",
-                                    tint = accent.badgeText,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "GO FISH",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = accent.badgeText,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                    }
-                }
+            Spacer(modifier = Modifier.width(10.dp))
+            when {
+                !unlocked -> SpotBadge(
+                    icon = Icons.Rounded.Lock,
+                    text = "Rank ${spot.requiredRank}",
+                    background = Color(0xD90A1F2B),
+                    content = Color.White
+                )
+                isSelected -> SpotBadge(
+                    icon = Icons.Rounded.CheckCircle,
+                    text = "Here",
+                    background = accent.badgeBg,
+                    content = accent.badgeText
+                )
+                else -> SpotBadge(
+                    icon = Icons.Rounded.PlayArrow,
+                    text = "Fish",
+                    background = Color(0xD90A1F2B),
+                    content = accent.primary
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun SpotBadge(
+    icon: ImageVector,
+    text: String,
+    background: Color,
+    content: Color
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(background)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
     }
 }
