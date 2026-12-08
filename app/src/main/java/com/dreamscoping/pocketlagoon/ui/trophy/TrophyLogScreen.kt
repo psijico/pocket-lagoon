@@ -89,10 +89,10 @@ import java.util.Date
 import java.util.Locale
 
 private enum class TrophyFilter(val label: String) {
-    ALL("All Catches"),
-    PERSONAL_BESTS("Personal Bests"),
-    PB_LOCKER("PB Locker"),
-    SPECIES_DEX("Species Dex")
+    ALL("All"),
+    PERSONAL_BESTS("Bests"),
+    PB_LOCKER("Locker"),
+    SPECIES_DEX("Dex")
 }
 
 private data class DetailSheetSelection(
@@ -225,7 +225,7 @@ fun TrophyLogScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${prefs.xpIntoCurrentRank} / ${GamePrefs.XP_PER_RANK} XP",
+                                    text = "${prefs.xpIntoCurrentRank} / ${prefs.xpForNextRank} XP",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = SunsetGold
                                 )
@@ -288,25 +288,30 @@ fun TrophyLogScreen(
 
             // Filter Chips: All Catches / Personal Bests / PB Locker / Species Dex
             item {
-                LazyRow(
+                // All four filters always fit on one row (the old scrolling row hid the Dex)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(TrophyFilter.entries) { filter ->
+                    TrophyFilter.entries.forEach { filter ->
                         val badge = when (filter) {
                             TrophyFilter.ALL -> "${catches.size}"
                             TrophyFilter.PERSONAL_BESTS -> "${personalBestList.size}"
                             TrophyFilter.PB_LOCKER -> "${stashedCatches.size}"
-                            TrophyFilter.SPECIES_DEX -> "$discoveredCount/${SpeciesCatalog.all.size}"
+                            TrophyFilter.SPECIES_DEX -> "$discoveredCount"
                         }
                         FilterChip(
                             selected = activeFilter == filter,
                             onClick = { activeFilter = filter },
+                            modifier = Modifier.weight(1f),
                             label = {
                                 Text(
-                                    text = "${filter.label} ($badge)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
+                                    text = "${filter.label} $badge",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -660,7 +665,6 @@ private fun CatchLogCard(
     val resolvedVariant = speciesDef?.variantById(catchEntity.variantId)
     val latinName = SpeciesCatalog.resolveLatinName(catchEntity.speciesId, catchEntity.latinName)
     val morphLabel = catchEntity.variantLabel.ifBlank { resolvedVariant?.label.orEmpty() }
-    val bioNote = resolvedVariant?.bioNote.orEmpty()
     val badgeColor = rarityColor(catchEntity.rarity)
 
     Card(
@@ -688,15 +692,15 @@ private fun CatchLogCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(width = 86.dp, height = 60.dp)
+                        .size(width = 118.dp, height = 74.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF0E2A36))
-                        .padding(6.dp)
+                        .padding(3.dp)
                 ) {
                     FishMorphArtwork(
                         species = speciesDef,
@@ -780,16 +784,16 @@ private fun CatchLogCard(
 
                     if (morphLabel.isNotBlank()) {
                         Text(
-                            text = if (bioNote.isNotBlank()) "$morphLabel — $bioNote" else morphLabel,
+                            text = morphLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = MintRipple,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     Text(
-                        text = "$formattedDate  •  Tap for field guide",
+                        text = formattedDate,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

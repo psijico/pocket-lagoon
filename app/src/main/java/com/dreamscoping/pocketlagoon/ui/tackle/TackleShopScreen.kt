@@ -61,11 +61,14 @@ import com.dreamscoping.pocketlagoon.data.DepthZone
 import com.dreamscoping.pocketlagoon.data.GamePrefs
 import com.dreamscoping.pocketlagoon.data.GamePrefsRepository
 import com.dreamscoping.pocketlagoon.data.LureItem
+import com.dreamscoping.pocketlagoon.data.Rarity
 import com.dreamscoping.pocketlagoon.data.RodItem
+import com.dreamscoping.pocketlagoon.data.TackleAdvisor
 import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.data.WaterBody
 import com.dreamscoping.pocketlagoon.data.WidgetTheme
+import com.dreamscoping.pocketlagoon.ui.fishing.BestBaitHint
 import com.dreamscoping.pocketlagoon.ui.theme.CoralBobber
 import com.dreamscoping.pocketlagoon.ui.theme.MintRipple
 import com.dreamscoping.pocketlagoon.ui.theme.SunsetGold
@@ -81,13 +84,13 @@ private enum class StoreCategory(
         label = "Baits",
         icon = Icons.Rounded.ShoppingBag,
         accent = Color(0xFF47E6B6),
-        summary = "Consumable natural baits • Attracts fish ≤ Tier • 25% faster bites"
+        summary = "Used up one per cast • Higher tiers hook rarer fish • Bites come faster than lures"
     ),
     LURES(
         label = "Lures",
         icon = Icons.Rounded.Phishing,
         accent = Color(0xFFFFB74D),
-        summary = "Reusable lures • Tier 3–4 filters out small bycatch • 50% off if snagged"
+        summary = "Reusable • Tier 3–4 lures skip small fish • Snagged lures are 50% off to fix"
     ),
     RODS(
         label = "Rods",
@@ -101,6 +104,16 @@ private enum class StoreCategory(
         accent = Color(0xFFFF8A65),
         summary = "Home Screen Tank Widget styles unlocked with Trophy Tokens"
     )
+}
+
+/** Which rarities a natural bait can hook, in player words. */
+private fun baitReachLabel(tier: Int): String {
+    val reach = Rarity.entries.filter { it.tier <= tier }
+    return when (reach.size) {
+        0, 1 -> "Common fish only"
+        Rarity.entries.size -> "Hooks every rarity"
+        else -> "Hooks ${reach.first().label}–${reach.last().label}"
+    }
 }
 
 private fun storeDepthColor(zone: DepthZone): Color = when (zone) {
@@ -164,7 +177,7 @@ fun TackleShopScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Rank ${prefs.anglerRank} • Sorted by category",
+                        text = "Rank ${prefs.anglerRank} • Your gear is listed first",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFC5ECF5)
                     )
@@ -426,11 +439,22 @@ fun TackleShopScreen(
                 }
             }
 
+            if (selectedCategory == StoreCategory.BAITS || selectedCategory == StoreCategory.LURES) {
+                item(key = "best-here") {
+                    val best = remember(prefs.activeSpot) { TackleAdvisor.bestTackleFor(prefs.activeSpot) }
+                    if (best.isNotEmpty()) {
+                        BestBaitHint(spotName = prefs.activeSpot.displayName, best = best)
+                    }
+                }
+            }
+
             when (selectedCategory) {
                 StoreCategory.BAITS -> {
-                    val baits = TackleCatalog.naturalBaits
-                        .filter { selectedDepthFilter == null || it.depthZone == selectedDepthFilter }
-                        .sortedWith(compareBy<LureItem> { it.tier }.thenBy { it.costCoins })
+                    // What you have on the line and in the box comes first
+                    val baits = TackleAdvisor.organize(
+                        TackleCatalog.naturalBaits.filter { selectedDepthFilter == null || it.depthZone == selectedDepthFilter },
+                        prefs
+                    )
 
                     items(baits, key = { it.id }) { bait ->
                         val ownedCount = prefs.baitCount(bait.id)
@@ -447,14 +471,10 @@ fun TackleShopScreen(
                 }
 
                 StoreCategory.LURES -> {
-                    val lures = TackleCatalog.artificialLures
-                        .filter { selectedDepthFilter == null || it.depthZone == selectedDepthFilter }
-                        .sortedWith(
-                            compareByDescending<LureItem> {
-                                val a = prefs.lureAvailability(it.id)
-                                a.isUnlocked && !a.isAvailable
-                            }.thenBy { it.tier }.thenBy { it.costCoins }
-                        )
+                    val lures = TackleAdvisor.organize(
+                        TackleCatalog.artificialLures.filter { selectedDepthFilter == null || it.depthZone == selectedDepthFilter },
+                        prefs
+                    )
 
                     items(lures, key = { it.id }) { lure ->
                         val availability = prefs.lureAvailability(lure.id)
@@ -471,7 +491,9 @@ fun TackleShopScreen(
                 }
 
                 StoreCategory.RODS -> {
-                    val rods = TackleCatalog.rods.sortedBy { it.tier }
+                    val rods = TackleCatalog.rods.sortedWith(
+                        compareByDescending<RodItem> { it.id == prefs.equippedRodId }.thenBy { it.tier }
+                    )
                     items(rods, key = { it.id }) { rod ->
                         val unlocked = rod.id in prefs.unlockedRodIds
                         val equipped = prefs.equippedRodId == rod.id
@@ -626,7 +648,7 @@ private fun NaturalBaitCard(
                         }
                     }
                     Text(
-                        text = "Owned: $ownedCount • Catches Tiers 1–${bait.tier}",
+                        text = "Owned: $ownedCount • ${baitReachLabel(bait.tier)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFCDEAF2)
                     )

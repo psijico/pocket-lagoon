@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +40,8 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -79,8 +81,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.dreamscoping.pocketlagoon.data.DepthZone
 import com.dreamscoping.pocketlagoon.data.FishFormatters
 import com.dreamscoping.pocketlagoon.data.LureItem
+import com.dreamscoping.pocketlagoon.data.TackleAdvisor
 import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.game.FishingEngine
@@ -344,7 +348,6 @@ fun FishingScreen(
                         castPower = uiState.castPower,
                         castAngle = uiState.castAngle,
                         onAngleDelta = onCastAngleDelta,
-                        onEquipTackle = onEquipTackle,
                         onOpenTacklePicker = { showQuickTacklePicker = true },
                         onPressStart = onCastPressStart,
                         onPressRelease = onCastPressRelease
@@ -420,7 +423,6 @@ private fun CastControlHud(
     castPower: Float,
     castAngle: Float,
     onAngleDelta: (Float) -> Unit,
-    onEquipTackle: (LureItem) -> Unit,
     onOpenTacklePicker: () -> Unit,
     onPressStart: () -> Unit,
     onPressRelease: () -> Unit
@@ -431,12 +433,6 @@ private fun CastControlHud(
         abs(angleDeg) <= 2 -> "CENTER (0°)"
         angleDeg < 0 -> "${abs(angleDeg)}° LEFT"
         else -> "${angleDeg}° RIGHT"
-    }
-
-    // Show owned baits & available lures first for instant 1-tap switching on the water
-    val quickTackleList = remember(prefs.baitCounts, prefs.unlockedLureIds, prefs.brokenLureIds, prefs.equippedLureId) {
-        val usable = TackleCatalog.lures.filter { prefs.isTackleUsable(it) }
-        if (usable.isNotEmpty()) usable else listOf(uiState.equippedLure)
     }
 
     Column(
@@ -591,91 +587,49 @@ private fun CastControlHud(
             }
 
             else -> {
-                // Clean, Uncluttered 1-Tap Bait & Lure Bar right above Cast button
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                // One button shows the bait on the line; tapping it opens the depth-sorted picker
+                val equipped = uiState.equippedLure
+                val countLabel = if (equipped.isConsumable) "x${prefs.baitCount(equipped.id)} left" else "Tier ${equipped.tier} lure"
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xE60D2836))
+                        .border(1.5.dp, SunsetGold, RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenTacklePicker)
+                        .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(quickTackleList, key = { it.id }) { item ->
-                        val equipped = prefs.equippedLureId == item.id
-                        val countLabel = if (item.isConsumable) {
-                            "x${prefs.baitCount(item.id)}"
-                        } else {
-                            "T${item.tier}"
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (equipped) Color(0xE61F5E6E) else Color(0xC20D2836),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(
-                                    width = if (equipped) 2.dp else 1.dp,
-                                    color = if (equipped) SunsetGold else Color(0x38FFFFFF),
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                                .clickable { onEquipTackle(item) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(VisualAssetRegistry.tackleIconRes(item.id)),
-                                    contentDescription = item.name,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = item.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontWeight = if (equipped) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = "$countLabel • ${item.depthZone.shortLabel}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (equipped) SunsetGold else MintRipple,
-                                        fontSize = 10.sp
-                                    )
-                                }
-                            }
-                        }
+                    Image(
+                        painter = painterResource(VisualAssetRegistry.tackleIconRes(equipped.id)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x551F5E6E))
+                            .padding(4.dp)
+                    )
+                    Column {
+                        Text(
+                            text = equipped.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "$countLabel • ${equipped.depthZone.displayName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MintRipple
+                        )
                     }
-
-                    // Compact "More / Store" pill at the end of the quick bar
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xCC164154),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenTacklePicker)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "All Baits & Lures",
-                                    tint = SunsetGold,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "All",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.SwapHoriz,
+                        contentDescription = "Change bait",
+                        tint = SunsetGold,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
 
                 Text(
@@ -1027,7 +981,7 @@ private fun CaughtFishModal(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(108.dp)
+                        .height(150.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(
                             Brush.radialGradient(
@@ -1040,8 +994,8 @@ private fun CaughtFishModal(
                         variant = fish.variant,
                         contentDescription = "${fish.species.commonName} (${fish.variant.label})",
                         modifier = Modifier
-                            .fillMaxWidth(0.80f)
-                            .height(92.dp)
+                            .fillMaxWidth(0.96f)
+                            .height(140.dp)
                     )
                 }
 
@@ -1281,6 +1235,39 @@ private fun StatColumn(
     }
 }
 
+private fun depthBlurb(zone: DepthZone): String = when (zone) {
+    DepthZone.SURFACE -> "fish feeding up top"
+    DepthZone.MID_COLUMN -> "cruisers in open water"
+    DepthZone.BOTTOM -> "bottom feeders"
+}
+
+/** "Best at <spot>" line shared by the bait picker. */
+@Composable
+fun BestBaitHint(spotName: String, best: List<LureItem>, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x33F4B860))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.TipsAndUpdates,
+            contentDescription = null,
+            tint = SunsetGold,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = "Best at $spotName: ${best.joinToString { it.name }}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFFFFE6BC),
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
 @Composable
 private fun QuickTacklePickerDialog(
     uiState: FishingUiState,
@@ -1290,8 +1277,19 @@ private fun QuickTacklePickerDialog(
     onDismiss: () -> Unit
 ) {
     val prefs = uiState.prefs
-    var showBaits by remember { mutableStateOf(uiState.equippedLure.isConsumable) }
-    val items = if (showBaits) TackleCatalog.naturalBaits else TackleCatalog.artificialLures
+    val spot = prefs.activeSpot
+    val bestHere = remember(spot) { TackleAdvisor.bestTackleFor(spot) }
+    val bestIds = remember(bestHere) { bestHere.mapTo(HashSet()) { it.id } }
+    // One list, grouped top-water to bottom; within a depth, what you can use comes first
+    val byDepth = remember(prefs.baitCounts, prefs.unlockedLureIds, prefs.brokenLureIds, prefs.equippedLureId) {
+        DepthZone.entries.associateWith { zone ->
+            TackleCatalog.lures.filter { it.depthZone == zone }.sortedWith(
+                compareByDescending<LureItem> { it.id == prefs.equippedLureId }
+                    .thenByDescending { prefs.isTackleUsable(it) }
+                    .thenBy { it.tier }
+            )
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -1308,62 +1306,44 @@ private fun QuickTacklePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Quick Lure & Bait Switcher",
+                    text = "Choose your bait",
                     style = MaterialTheme.typography.titleMedium,
                     color = SunsetGold,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0A202A))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(true to "Natural Baits", false to "Artificial Lures").forEach { (isBaitTab, label) ->
-                        val active = showBaits == isBaitTab
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) Color(0xFF1F5466) else Color.Transparent)
-                                .clickable { showBaits = isBaitTab }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) Color.White else Color(0xFF8FB0BC),
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
+                if (bestHere.isNotEmpty()) {
+                    BestBaitHint(spotName = spot.displayName, best = bestHere)
                 }
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(250.dp)
+                        .heightIn(max = 360.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    items.forEach { item ->
+                    byDepth.forEach { (zone, zoneItems) ->
+                    Text(
+                        text = "${zone.displayName.uppercase()} · ${depthBlurb(zone)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF9CC4D0),
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+                    )
+                    zoneItems.forEach { item ->
                         val equipped = prefs.equippedLureId == item.id
                         val usable = prefs.isTackleUsable(item)
                         val qty = prefs.baitCount(item.id)
                         val avail = prefs.lureAvailability(item.id)
                         val statusLabel = when {
-                            equipped -> "Equipped"
+                            equipped -> "On line"
                             item.isConsumable && qty > 0 -> "x$qty"
-                            item.isConsumable -> "Out • Store"
-                            avail.isAvailable -> "Ready"
-                            avail.isUnlocked -> "Snagged"
-                            else -> "Store"
+                            item.isConsumable -> "Buy"
+                            avail.isAvailable -> "Use"
+                            avail.isUnlocked -> "Fix"
+                            else -> "Buy"
                         }
 
                         Surface(
@@ -1392,21 +1372,28 @@ private fun QuickTacklePickerDialog(
                                     painter = painterResource(VisualAssetRegistry.tackleIconRes(item.id)),
                                     contentDescription = item.name,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .alpha(if (usable || equipped) 1f else 0.5f)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = item.name,
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = Color.White,
+                                        color = if (usable || equipped) Color.White else Color(0xFF9DB6BF),
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Tier ${item.tier} • ${item.depthZone.displayName}",
+                                        text = buildString {
+                                            append(if (item.isConsumable) "Bait" else "Lure")
+                                            append(" · Tier ${item.tier}")
+                                            if (item.id in bestIds) append("  ★ Best here")
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MintRipple
+                                        color = if (item.id in bestIds) SunsetGold else MintRipple,
+                                        fontWeight = if (item.id in bestIds) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
                                 Surface(
@@ -1427,6 +1414,7 @@ private fun QuickTacklePickerDialog(
                                 }
                             }
                         }
+                    }
                     }
                 }
 

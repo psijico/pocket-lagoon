@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Stars
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +75,7 @@ import com.dreamscoping.pocketlagoon.data.GamePrefs
 import com.dreamscoping.pocketlagoon.data.LureItem
 import com.dreamscoping.pocketlagoon.data.RodItem
 import com.dreamscoping.pocketlagoon.data.SpeciesCatalog
+import com.dreamscoping.pocketlagoon.data.TackleAdvisor
 import com.dreamscoping.pocketlagoon.data.TackleCatalog
 import com.dreamscoping.pocketlagoon.data.VisualAssetRegistry
 import com.dreamscoping.pocketlagoon.data.WaterBody
@@ -177,17 +179,20 @@ fun HomeMenuScreen(
     val discoveredCount = remember(uiState.catches) {
         uiState.catches.mapTo(HashSet()) { it.speciesId }.size
     }
-    val unlockedRods = remember(prefs.unlockedRodIds) {
-        TackleCatalog.rods.filter { it.id in prefs.unlockedRodIds }
+    val unlockedRods = remember(prefs.unlockedRodIds, prefs.equippedRodId) {
+        TackleCatalog.rods
+            .filter { it.id in prefs.unlockedRodIds }
+            .sortedByDescending { it.id == prefs.equippedRodId }
     }
-    // Only what the player can use right now; everything else lives in the Store
+    // Only what the player can use right now (equipped first, then top-water to bottom)
     val usableTackle = remember(prefs.baitCounts, prefs.unlockedLureIds, prefs.brokenLureIds, prefs.equippedLureId) {
-        TackleCatalog.lures
-            .filter { prefs.isTackleUsable(it) }
-            .sortedByDescending { it.id == prefs.equippedLureId }
+        TackleAdvisor.organize(TackleCatalog.lures.filter { prefs.isTackleUsable(it) }, prefs)
     }
     val speciesPerSpot = remember {
         WaterBody.entries.associateWith { SpeciesCatalog.forWaterBody(it).size }
+    }
+    val bestPerSpot = remember {
+        WaterBody.entries.associateWith { TackleAdvisor.bestTackleFor(it) }
     }
 
     LazyColumn(
@@ -286,6 +291,7 @@ fun HomeMenuScreen(
                 prefs = prefs,
                 unlockedRods = unlockedRods,
                 usableTackle = usableTackle,
+                bestHere = bestPerSpot.getValue(prefs.activeSpot),
                 onEquipTackle = onEquipTackle,
                 onBuyOrEquipRod = onBuyOrEquipRod,
                 onDigForFreeWorms = onDigForFreeWorms,
@@ -319,6 +325,7 @@ fun HomeMenuScreen(
             SpotCard(
                 spot = spot,
                 speciesCount = speciesPerSpot.getValue(spot),
+                bestTackle = bestPerSpot.getValue(spot),
                 unlocked = prefs.isSpotUnlocked(spot),
                 isSelected = prefs.activeSpot == spot,
                 onClick = { onSelectLocationAndFish(spot) }
@@ -392,7 +399,7 @@ private fun DockHeader(
                 trackColor = Color(0x5509222E)
             )
             Text(
-                text = "${prefs.xpIntoCurrentRank}/250 XP",
+                text = "${prefs.xpIntoCurrentRank}/${prefs.xpForNextRank} XP",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFE0FAFF),
                 fontWeight = FontWeight.SemiBold
@@ -598,6 +605,7 @@ private fun TackleSection(
     prefs: GamePrefs,
     unlockedRods: List<RodItem>,
     usableTackle: List<LureItem>,
+    bestHere: List<LureItem>,
     onEquipTackle: (LureItem) -> Unit,
     onBuyOrEquipRod: (RodItem) -> Unit,
     onDigForFreeWorms: () -> Unit,
@@ -641,6 +649,32 @@ private fun TackleSection(
                     contentDescription = null,
                     tint = Color(0xFFFFD66B),
                     modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        if (bestHere.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x33F4B860))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.TipsAndUpdates,
+                    contentDescription = null,
+                    tint = Color(0xFFF4B860),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Best at ${prefs.activeSpot.displayName}: ${bestHere.joinToString { it.name }}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFFFFE6BC),
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -691,6 +725,7 @@ private fun TackleSection(
                     TackleCard(
                         item = item,
                         isEquipped = prefs.equippedLureId == item.id,
+                        isBestHere = bestHere.any { it.id == item.id },
                         badgeText = when {
                             prefs.equippedLureId == item.id -> "ACTIVE"
                             item.isConsumable -> "x${prefs.baitCount(item.id)}"
@@ -708,6 +743,7 @@ private fun TackleSection(
 private fun TackleCard(
     item: LureItem,
     isEquipped: Boolean,
+    isBestHere: Boolean,
     badgeText: String,
     onClick: () -> Unit
 ) {
@@ -746,9 +782,9 @@ private fun TackleCard(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = "T${item.tier} · ${item.depthZone.shortLabel}",
+            text = if (isBestHere) "★ ${item.depthZone.shortLabel} · T${item.tier}" else "${item.depthZone.shortLabel} · T${item.tier}",
             style = MaterialTheme.typography.labelSmall,
-            color = depthColorFor(item.depthZone),
+            color = if (isBestHere) Color(0xFFFFD66B) else depthColorFor(item.depthZone),
             fontWeight = FontWeight.SemiBold
         )
         Text(
@@ -769,6 +805,7 @@ private fun TackleCard(
 private fun SpotCard(
     spot: WaterBody,
     speciesCount: Int,
+    bestTackle: List<LureItem>,
     unlocked: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit
@@ -803,8 +840,9 @@ private fun SpotCard(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
+                    // Dark only behind the text so the scenery shows on the right
                     Brush.horizontalGradient(
-                        colors = listOf(Color(0xE6071A24), Color(0x99081C26), Color(0x22081C26))
+                        colors = listOf(Color(0xCC071A24), Color(0x66081C26), Color(0x00081C26))
                     )
                 )
         )
@@ -832,6 +870,15 @@ private fun SpotCard(
                     color = if (unlocked) accent.primary else Color(0xFFB4CCD4),
                     fontWeight = FontWeight.SemiBold
                 )
+                if (bestTackle.isNotEmpty()) {
+                    Text(
+                        text = "Best bait: ${bestTackle.take(2).joinToString(" · ") { it.name }}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFE4F6FC),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(10.dp))
             when {
